@@ -9,6 +9,7 @@
 - 响应体：`{code, message, data}`，`code=0` 成功；HTTP 401 未认证（触发前端刷新），HTTP 403 无权限
 - 数据表统一前缀 `cl_`；权限码 `模块:资源:动作`；刷新令牌 Cookie 名 `clavis_refresh_token`
 - 设计文档：`docs/superpowers/specs/2027-01-01-clavis-design.md`
+- 目录地图：`server/` GoFrame 后端 · `web/` Vben 5 前端 monorepo · `docs/` 开发文档 · `scripts/` 校验脚本 · `deploy/` 部署模板 · `.github/` CI 与模板
 
 ## 动手前必读（按任务）
 
@@ -41,7 +42,7 @@
 | 生成数据层代码 | `cd server && gf gen dao` |
 | 生成 service 接口 | `cd server && gf gen service` |
 | 生成 controller 骨架 | `cd server && gf gen ctrl` |
-| 启动前端 | `cd web && pnpm dev:ele` |
+| 启动前端 | `cd web && pnpm install && pnpm dev:ele` |
 | 前端类型检查 | `cd web && pnpm check:type` |
 | 构建前端 | `cd web && pnpm build:ele` |
 | 文档与约定检查 | `node scripts/check-docs.mjs` |

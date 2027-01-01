@@ -218,6 +218,7 @@ cd /root/project/clavis && git add THIRD_PARTY_NOTICES.md && git commit -m "docs
 - 响应体：`{code, message, data}`，`code=0` 成功；HTTP 401 未认证（触发前端刷新），HTTP 403 无权限
 - 数据表统一前缀 `cl_`；权限码 `模块:资源:动作`；刷新令牌 Cookie 名 `clavis_refresh_token`
 - 设计文档：`docs/superpowers/specs/2027-01-01-clavis-design.md`
+- 目录地图：`server/` GoFrame 后端 · `web/` Vben 5 前端 monorepo · `docs/` 开发文档 · `scripts/` 校验脚本 · `deploy/` 部署模板 · `.github/` CI 与模板
 
 ## 动手前必读（按任务）
 
@@ -250,7 +251,7 @@ cd /root/project/clavis && git add THIRD_PARTY_NOTICES.md && git commit -m "docs
 | 生成数据层代码 | `cd server && gf gen dao` |
 | 生成 service 接口 | `cd server && gf gen service` |
 | 生成 controller 骨架 | `cd server && gf gen ctrl` |
-| 启动前端 | `cd web && pnpm dev:ele` |
+| 启动前端 | `cd web && pnpm install && pnpm dev:ele` |
 | 前端类型检查 | `cd web && pnpm check:type` |
 | 构建前端 | `cd web && pnpm build:ele` |
 | 文档与约定检查 | `node scripts/check-docs.mjs` |
@@ -285,7 +286,7 @@ cd /root/project/clavis && git add THIRD_PARTY_NOTICES.md && git commit -m "docs
 
 必须遵守：
 - 文档与代码同提交，更新 `CHANGELOG.md` 的 `Unreleased` 段
-- 路由与中间件只在 `server/internal/cmd/router.go` 注册；菜单/权限码只写在 `server/internal/bootstrap/seed/seed_<module>.go`
+- 路由与中间件只在 `server/internal/cmd/router.go` 注册；菜单/权限码只写在 `server/internal/bootstrap/seed/seed_<module>.go`（或通过后台菜单管理）
 - 生成文件（`internal/dao`、`internal/model/entity`、`internal/model/do`、`internal/service`、`gf gen ctrl` 骨架）不手改
 - 权限码格式 `scope:resource:action`，新增后同步 `docs/permissions.md`
 - 命名只用 `cl_` 前缀 / `模块:资源:动作` / `clavis_refresh_token`；不引入其他开源 admin 框架的名称、文案或代码
@@ -1035,7 +1036,7 @@ node scripts/check-docs.mjs
 | 生成数据层 | `cd server && gf gen dao` |
 | 生成 service | `cd server && gf gen service` |
 | 生成 controller 骨架 | `cd server && gf gen ctrl` |
-| 启动前端 | `cd web && pnpm dev:ele` |
+| 启动前端 | `cd web && pnpm install && pnpm dev:ele` |
 | 类型检查 | `cd web && pnpm check:type` |
 | 构建前端 | `cd web && pnpm build:ele` |
 | 文档检查 | `node scripts/check-docs.mjs` |

@@ -417,7 +417,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 1. `cd server && go run main.go db:init`（SQLite 默认配置）或 MySQL 后执行
 2. `go run main.go` 启动 8000 端口
-3. `cd web && pnpm install && pnpm dev` 启动 5777 端口
+3. `cd web && pnpm install && pnpm dev:ele` 启动 5777 端口
 4. 浏览器登录 `admin / 123456` → 进入首页 → 各菜单可访问
 5. 新建角色（仅绑定用户列表 API）→ 新建用户绑定该角色 → 登录该用户：菜单只显示用户管理、无新增按钮、直接请求新增接口返回 403
 6. `curl` 冒烟脚本（`server/hack/smoke.sh`）：登录 → 取 codes → 列表 → 建文章 → 删文章，全部成功
