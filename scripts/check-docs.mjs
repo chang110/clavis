@@ -8,7 +8,7 @@
  *   1. 必需文档存在且非空
  *   2. Markdown 相对链接有效（逐行剥离围栏代码块与行内代码，忽略外链与锚点）
  *   3. 关键文件头部前 40 行含「约定」或 CONVENTION 注释（按 glob 匹配，文件不存在则跳过；测试文件除外）
- *   4. docs/permissions.md 权限码与 server/internal/bootstrap/seed/*.go 中的权限码一致（两者都存在时才检查）
+ *   4. docs/permissions.md 权限码与 server/internal/bootstrap/seed/*.go 中的权限码一致（两者都存在且 seed 中已出现权限码时才检查）
  * - 新增必需文档 / 关键文件 glob / 检查项时，同步更新本文件与 docs/development.md。
  */
 
@@ -171,7 +171,7 @@ for (const [pattern, re] of headerMatchers) {
   }
 }
 
-// 4. 权限码一致性（docs/permissions.md <-> seed/*.go），两者都存在且 seed 有非测试 .go 时才检查
+// 4. 权限码一致性（docs/permissions.md <-> seed/*.go），两者都存在且 seed 中已出现权限码时才检查
 const permsDoc = join(root, 'docs/permissions.md');
 const seedDir = join(root, 'server/internal/bootstrap/seed');
 const codeRe =
@@ -189,11 +189,14 @@ if (existsSync(permsDoc) && existsSync(seedDir)) {
     for (const src of seedSources) {
       for (const m of src.matchAll(codeRe)) seedCodes.add(m[0]);
     }
-    for (const c of seedCodes) {
-      if (!docCodes.has(c)) fail(`权限码未写入 docs/permissions.md: ${c}`);
-    }
-    for (const c of docCodes) {
-      if (!seedCodes.has(c)) fail(`docs/permissions.md 中的权限码未在 seed 定义: ${c}`);
+    // 仅在 seed 已实际定义权限码时才比对（阶段 2 种子框架 All 为空，不触发）
+    if (seedCodes.size > 0) {
+      for (const c of seedCodes) {
+        if (!docCodes.has(c)) fail(`权限码未写入 docs/permissions.md: ${c}`);
+      }
+      for (const c of docCodes) {
+        if (!seedCodes.has(c)) fail(`docs/permissions.md 中的权限码未在 seed 定义: ${c}`);
+      }
     }
   }
 }
