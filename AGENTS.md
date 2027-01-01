@@ -51,6 +51,7 @@
 
 - [ ] `cd server && go vet ./... && go test ./...`
 - [ ] `cd web && pnpm check:type && pnpm build:ele`
+- [ ] `make license-check`
 - [ ] `node scripts/check-docs.mjs`
 - [ ] 对应文档已更新（列出路径）
 - [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新

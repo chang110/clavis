@@ -56,6 +56,17 @@ node scripts/check-docs.mjs
 
 根目录还提供便捷 Makefile 目标：`make docs-check`、`make license-check` 等（见根 `Makefile`）。
 
+## CI
+
+GitHub Actions（`.github/workflows/ci.yml`）在 push 到 `main` 与所有 Pull Request 上运行：
+
+| job | 命令 | 说明 |
+|---|---|---|
+| `license-check` | `make license-check` | 校验 `LICENSE`、`THIRD_PARTY_NOTICES.md` 关键内容 |
+| `docs-check` | `node scripts/check-docs.mjs` | 校验必需文档、链接、文件头约定、权限码一致性 |
+
+后续阶段将追加 `server`（`go vet` + `go test` + `go build`）与 `web`（`pnpm check:type` + `pnpm build:ele`）job；修改检查规则时同步更新本文件与 PR 模板。
+
 ## 常见问题
 
 - **Go 版本不够**：确认 `go env GOTOOLCHAIN` 为 `auto`（必要时 `go env -w GOTOOLCHAIN=auto`），或安装 Go 1.25+

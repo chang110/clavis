@@ -260,6 +260,7 @@ cd /root/project/clavis && git add THIRD_PARTY_NOTICES.md && git commit -m "docs
 
 - [ ] `cd server && go vet ./... && go test ./...`
 - [ ] `cd web && pnpm check:type && pnpm build:ele`
+- [ ] `make license-check`
 - [ ] `node scripts/check-docs.mjs`
 - [ ] 对应文档已更新（列出路径）
 - [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新
@@ -483,6 +484,7 @@ See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for third-party licenses.
 ```bash
 (cd server && go vet ./... && go test ./...)
 (cd web && pnpm check:type && pnpm build:ele)
+make license-check
 node scripts/check-docs.mjs
 ```
 
@@ -1050,6 +1052,17 @@ node scripts/check-docs.mjs
 | 冒烟测试 | `bash server/hack/smoke.sh` |
 
 根目录还提供便捷 Makefile 目标：`make docs-check`、`make license-check` 等（见根 `Makefile`）。
+
+## CI
+
+GitHub Actions（`.github/workflows/ci.yml`）在 push 到 `main` 与所有 Pull Request 上运行：
+
+| job | 命令 | 说明 |
+|---|---|---|
+| `license-check` | `make license-check` | 校验 `LICENSE`、`THIRD_PARTY_NOTICES.md` 关键内容 |
+| `docs-check` | `node scripts/check-docs.mjs` | 校验必需文档、链接、文件头约定、权限码一致性 |
+
+后续阶段将追加 `server`（`go vet` + `go test` + `go build`）与 `web`（`pnpm check:type` + `pnpm build:ele`）job；修改检查规则时同步更新本文件与 PR 模板。
 
 ## 常见问题
 

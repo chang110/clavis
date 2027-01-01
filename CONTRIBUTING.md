@@ -18,6 +18,7 @@
 ```bash
 (cd server && go vet ./... && go test ./...)
 (cd web && pnpm check:type && pnpm build:ele)
+make license-check
 node scripts/check-docs.mjs
 ```
 
