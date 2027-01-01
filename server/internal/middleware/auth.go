@@ -22,11 +22,21 @@ var publicRoutes = map[string]struct{}{
 	"/api/v1/auth/refresh": {},
 }
 
+// currentRoute 返回当前请求命中处理器注册的路由模板（如 /api/v1/system/users/{id}）；
+// 未命中路由（如 404）时返回空字符串。
+func currentRoute(r *ghttp.Request) string {
+	serve := r.GetServeHandler()
+	if serve == nil || serve.Handler == nil || serve.Handler.Router == nil {
+		return ""
+	}
+	return serve.Handler.Router.Uri
+}
+
 // Auth 返回认证中间件：解析 Authorization: Bearer <access token>，校验后把当前用户写入 ctx。
 // 免登录路由见 publicRoutes；未认证统一返回 40100（HTTP 401），由 Response 中间件包装。
 func Auth(tokens *jwt.Manager) ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
-		if _, ok := publicRoutes[r.URL.Path]; ok {
+		if _, ok := publicRoutes[currentRoute(r)]; ok {
 			r.Middleware.Next()
 			return
 		}
