@@ -1,0 +1,16 @@
+name: 功能建议
+description: 提出新功能或改进
+labels: [enhancement]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 你遇到了什么问题 / 想完成什么？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 你期望如何实现（接口、页面、配置等）？
