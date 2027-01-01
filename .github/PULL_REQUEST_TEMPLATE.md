@@ -10,3 +10,4 @@
 - [ ] 无第三方 admin 框架的名称/文案/复制代码（设计 §1.1）
 - [ ] 涉及接口/权限码/表结构时已更新 `docs/permissions.md` / `docs/database.md`
 - [ ] 新增/修改的关键文件已写文件头「约定」注释（设计 §12.3）
+- [ ] 若改动硬性约定，`AGENTS.md` 与 `docs/extension.md` 保持一致（设计 §12.5）
