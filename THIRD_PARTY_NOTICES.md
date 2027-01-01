@@ -8,7 +8,8 @@ Clavis 使用或派生自以下第三方开源项目。各组件的版权与许�
 |---|---|---|---|
 | [GoFrame](https://github.com/gogf/gf) v2 | MIT | Copyright (c) 2017 GoFrame Team https://goframe.org | `server/go.mod` 依赖引入，不复制源码 |
 | [Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin) v5.7.0 | MIT | Copyright (c) 2024-present, Vben | 代码裁剪并修改后位于 `web/`，上游许可证原文保留在 `web/LICENSE` |
-| [Noto 字体](https://github.com/notofonts/arabic)（Vben 内置） | SIL OFL 1.1 | Copyright 2022 The Noto Project Authors | 随 `web/` 复制，许可证文本见 `web/packages/@core/base/design/src/fonts/OFL.txt` |
+
+> 注：基线 Vben v5.7.0 tag 不包含字体资源（其 `packages/@core/base/design/src/fonts/` 仅存在于上游 main 分支）；若未来升级引入字体等 OFL 资源，请在此补充声明与许可文本位置。
 
 ## Go 直接依赖
 
