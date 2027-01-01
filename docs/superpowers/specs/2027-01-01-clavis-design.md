@@ -29,7 +29,7 @@ Clavis 是一个开源的中后台管理框架（admin framework）：
 
 ### 2.1 首个里程碑交付
 
-1. 仓库骨架：LICENSE(MIT)、README、Makefile、docker-compose、GitHub Actions CI
+1. 仓库骨架：LICENSE(MIT)、THIRD_PARTY_NOTICES.md、README、Makefile、docker-compose、GitHub Actions CI
 2. 后端底座：配置、启动命令、中间件（响应/鉴权/权限/CORS）、错误码、JWT、数据库访问、`db:init` 初始化与幂等种子数据
 3. 后端模块：认证、用户、角色、菜单、API、字典、示例文章（`example`）
 4. 前端集成：Vben 精简为 `web-ele` 单应用、对接后端认证与动态菜单、六个模块的管理页面、登录页
@@ -88,6 +88,7 @@ clavis/
 │   └── configuration.md
 ├── .github/workflows/ci.yml
 ├── LICENSE
+├── THIRD_PARTY_NOTICES.md                   # 第三方组件许可与版权声明
 ├── Makefile                                 # 根级便捷命令
 └── README.md
 ```
@@ -97,9 +98,10 @@ clavis/
 基线：Vben Admin v5.7.0（代码取 `v5.7.0` tag，不取 main 分支；保留上游目录 `packages/`、`internal/` 结构，便于后续同步上游）。
 
 - 保留：`apps/web-ele`、`packages/`、`internal/`、根配置（`pnpm-workspace.yaml`、`turbo.json`、`package.json`、lint/style 配置）
+- **必须保留**：`web/LICENSE`（Vben 上游 MIT 原文）、`packages/@core/base/design/src/fonts/OFL.txt`（字体 SIL OFL 1.1 许可文本）、`internal/vite-config/src/plugins/license.ts`（构建时注入上游版权头）——详见 §9
 - 删除：`apps/web-antd`、`apps/web-antdv-next`、`apps/web-naive`、`apps/web-tdesign`、`apps/backend-mock`、`playground`、`docs`、`apps/web-ele/src/views/demos`、`apps/web-ele/src/views/dashboard`（改用自有首页页面）
 - 同步修改：从 `pnpm-workspace.yaml` 的 `packages` 列表移除 `docs`、`playground`；裁剪后重新生成并提交 `web/pnpm-lock.yaml`
-- `web/README.md` 记录：上游基线版本、裁剪清单、后续同步上游的方法
+- `web/README.md` 记录：上游基线版本与来源链接、许可证与版权声明、裁剪与修改清单、后续同步上游的方法
 - 前端工程要求（沿用 Vben 5.7 声明）：Node `^22.18.0 || ^24.12.0`，pnpm `11.16.0`（`packageManager` 字段，用 `corepack enable` 即可满足；当前机器 pnpm 9 需升级）
 
 ## 4. 后端设计
@@ -379,6 +381,7 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 
 - job `server`：setup-go 1.25 → `go vet ./...` → `go test ./...` → `go build ./...`（工作目录 `server`）
 - job `web`：setup-node 24 + pnpm 11.16.0 → `pnpm install --frozen-lockfile` → `pnpm check:type`（= `turbo run typecheck`）→ `pnpm build:ele`（= `pnpm run build --filter=@vben/web-ele`）（工作目录 `web`）
+- job `license-check`：校验根 `LICENSE`、`web/LICENSE`（与上游 Vben 原文一致）、`THIRD_PARTY_NOTICES.md`、`web/README.md`、字体 `OFL.txt` 存在且非空（§9.2）
 
 ### 6.4 端到端验收（手动 + 冒烟脚本）
 
@@ -393,7 +396,7 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 
 | 阶段 | 内容 | 完成标准 |
 |---|---|---|
-| 1 | 仓库骨架：LICENSE、README、Makefile、CI、deploy 模板 | 目录齐全，CI 可跑 |
+| 1 | 仓库骨架：LICENSE、THIRD_PARTY_NOTICES.md、README、Makefile、CI、deploy 模板 | 目录齐全，CI 可跑，合规检查通过 |
 | 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、SQL 种子（mysql+sqlite） | `go run main.go db:init` 成功且幂等，服务启动 |
 | 3 | server 业务：auth/user/role/menu/api/dict/example | 冒烟脚本全绿 |
 | 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | 登录进入后台，各页面可 CRUD |
@@ -412,3 +415,42 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 | API 风格 | `/api/v1` + RESTful 资源路径 | 语义清晰，便于 OpenAPI 生成与后续扩展 |
 | 菜单路由 | 后端菜单树驱动（Vben backend 模式） | 菜单可运行时配置 |
 | 前端基线 | Vben Admin 5.7.0 裁剪为 `web-ele` | 保留上游内核，便于升级 |
+| 版权合规 | 保留上游 LICENSE 与版权声明、维护 `THIRD_PARTY_NOTICES.md`、CI 校验 | 遵循 MIT 与 OFL 的声明保留义务（§9） |
+
+## 9. 许可证与版权合规
+
+本项目基于两个 MIT 协议的开源框架构建：**GoFrame** 与 **Vue Vben Admin**。MIT 协议要求在软件及重要部分的副本中保留版权声明与许可声明，因此按下列规则执行。
+
+### 9.1 许可矩阵
+
+| 组件 | 许可证 | 版权声明（原文） | 引入方式 | 合规要求 |
+|---|---|---|---|---|
+| GoFrame v2 | MIT | `Copyright (c) 2017 GoFrame Team https://goframe.org` | `go.mod` 依赖，不复制源码、不 vendor | 在第三方声明中注明；不复制即无需在仓库内附带其 LICENSE 全文 |
+| Vue Vben Admin v5.7 | MIT | `Copyright (c) 2024-present, Vben` | 代码裁剪复制到 `web/` | 保留上游 `LICENSE` 原文；保留源码内既有版权注释；声明派生关系（§9.2） |
+| Vben 内置字体（Noto） | SIL OFL 1.1 | `Copyright 2022 The Noto Project Authors` | 随 `web/` 复制 | 保留 `packages/@core/base/design/src/fonts/OFL.txt` 原文 |
+| Go 直接依赖（如 `github.com/golang-jwt/jwt/v5` MIT、`golang.org/x/crypto` BSD-3-Clause） | MIT / BSD-3-Clause | 各自上游 | `go.mod` 依赖 | 列入第三方声明 |
+| npm 直接依赖（Element Plus、Vue、Vite、axios、pinia 等） | MIT 为主 | 各自上游 | `pnpm` 依赖，`pnpm-lock.yaml` 锁定 | 列入第三方声明；不再单独复制每个包的 LICENSE |
+| Clavis 自身代码 | MIT | 见根 `LICENSE` | — | — |
+
+### 9.2 仓库内的落盘要求
+
+1. **根 `LICENSE`**：Clavis 自己的 MIT 全文，版权行 `Copyright (c) 2027 Clavis Authors`（实现阶段确定署名，例如 `Clavis Authors <https://github.com/chang110/clavis>`）
+2. **`web/LICENSE`**：**原样保留** Vben 上游 MIT LICENSE 全文（含 `Copyright (c) 2024-present, Vben`），禁止覆盖、删除或改写
+3. **`web/README.md`**：明确声明 `web/` 派生自 Vue Vben Admin v5.7.0（MIT，链接上游仓库与 LICENSE），列出裁剪与修改清单、保留上游许可证的位置，以及同步上游的步骤
+4. **保留上游版权痕迹**：
+   - 不删除源码中既有的版权/许可注释与 `@vben` 包名、作者信息
+   - 保留 `internal/vite-config/src/plugins/license.ts`，构建产物继续注入 Vben 版权头
+   - 保留字体目录下的 `OFL.txt` 及上游随附的任何许可文件
+   - 修改 Vben 文件时只做必要改动，不抹除原始署名；新增的业务文件不冒用上游署名
+5. **`THIRD_PARTY_NOTICES.md`**（仓库根）：
+   - 列出 GoFrame、Vue Vben Admin 的许可证、版权行、上游链接、在本仓库中的使用方式（依赖 / 派生代码）
+   - 列出前后端直接依赖及其许可证；npm 部分以 `pnpm licenses list` 输出为来源、Go 部分以 `go.mod` 直接依赖为准（实现阶段写入并随依赖变更更新）
+   - 说明字体 OFL 许可文本位置
+6. **`README.md`** 末尾设「致谢」段：点名感谢 GoFrame、Vue Vben Admin、Element Plus 等开源项目并附链接与许可证；同时给出 Clavis 自身的许可证
+7. **原创边界**：除 `web/` 中的 Vben 派生代码外，后端、业务前端代码、SQL、文档均为原创，不复制任何其他开源 admin 框架的源码、命名或文案（呼应 §1.1）
+8. **CI 合规检查**：`server`/`web` 任务之外加一个轻量 `license-check` 步骤，校验根 `LICENSE`、`web/LICENSE`、`THIRD_PARTY_NOTICES.md`、`web/README.md`、`packages/@core/base/design/src/fonts/OFL.txt` 均存在且非空，并校验 `web/LICENSE` 文本与上游一致
+
+### 9.3 分发注意
+
+- 打包 Docker 镜像或前端产物时，`web/LICENSE`、上游版权头、OFL 字体许可文本必须随产物保留（镜像内保留许可证目录或将声明随附）
+- 项目若未来引入非 MIT/Apache-2.0 类依赖（如 GPL/AGPL），需先评审再引入
