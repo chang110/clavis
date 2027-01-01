@@ -1,8 +1,9 @@
 // Package middleware 提供 Clavis 后端的 HTTP 中间件。
 //
 // 约定（详见 docs/architecture.md）：
-//   - 中间件在 internal/cmd/router.go 的分组中按 CORS → RequestLog → Response → Auth → Permission 顺序挂载。
-//   - Response 统一包装 {code, message, data} 并按 consts.HTTPStatus 设置 HTTP 状态；handler 已写响应（如 /auth/refresh）时跳过包装。
+//   - CORS → RequestLog → Response 全局挂载，Auth → Permission 仅在 /api/v1 已匹配路由上挂载；顺序固定。
+//   - Response 统一包装 {code, message, data} 并按 consts.HTTPStatus 设置 HTTP 状态；错误优先于已写缓冲（如 panic recover 文本）。
+//   - 5xx 对外只返回通用中文文案，完整错误写日志；业务 1xxxx 与 Clavis 4xxxx 保留对外消息（404/500 除外）。
 //   - Auth 的免登录白名单只在 auth.go 维护；接口权限判定在 permission.go，super_admin 直接放行。
 package middleware
 
@@ -23,11 +24,6 @@ func Response() ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
 		r.Middleware.Next()
 
-		// handler 已自行写出响应（如 /auth/refresh 返回纯字符串）时不再包装。
-		if r.Response.BufferLength() > 0 {
-			return
-		}
-
 		var (
 			err  = r.GetError()
 			res  = r.GetHandlerResponse()
@@ -35,39 +31,89 @@ func Response() ghttp.HandlerFunc {
 			msg  = "ok"
 		)
 		if err != nil {
-			code = gerror.Code(err)
-			if code == gcode.CodeNil {
-				code = consts.CodeInternalError
-			}
-			if code == gcode.CodeValidationFailed {
-				code = consts.CodeInvalidParam
-			}
-			msg = err.Error()
-			if consts.HTTPStatus(code.Code()) >= http.StatusInternalServerError {
-				g.Log().Errorf(r.Context(), "request failed: %+v", err)
-			} else {
-				g.Log().Warningf(r.Context(), "request failed: %s", err.Error())
-			}
-		} else if status := r.Response.Status; status != 0 && status != http.StatusOK {
+			// 错误优先：panic recover 或 handler 已写入的临时文本都要丢弃，不能跳过统一包装。
+			code, msg = normalizeError(err)
+			logRequestError(r, err, code)
+			r.Response.ClearBuffer()
+			r.Response.Status = consts.HTTPStatus(code.Code())
+			r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg, Data: res})
+			return
+		}
+		// handler 已自行写出响应（如 /auth/refresh 返回纯字符串、/api.json）时不再包装。
+		if r.Response.BufferLength() > 0 {
+			return
+		}
+
+		if status := r.Response.Status; status != 0 && status != http.StatusOK {
 			// 路由未匹配/方法不允许等框架层非 200 状态，转换为统一错误码。
-			switch status {
-			case http.StatusUnauthorized:
-				code = consts.CodeUnauthorized
-			case http.StatusForbidden:
-				code = consts.CodeForbidden
-			case http.StatusNotFound:
-				code = consts.CodeNotFound
-			default:
-				code = consts.CodeInvalidParam
-			}
-			msg = code.Message()
-			if msg == "" {
-				msg = http.StatusText(status)
-			}
+			code, msg = normalizeStatus(status)
 		}
 
 		r.Response.ClearBuffer()
 		r.Response.Status = consts.HTTPStatus(code.Code())
 		r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg, Data: res})
 	}
+}
+
+// normalizeError 把 GoFrame/业务错误归一化为 Clavis 错误码与对外消息。
+func normalizeError(err error) (gcode.Code, string) {
+	code := gerror.Code(err)
+	if code == nil {
+		return consts.CodeInternalError, consts.CodeInternalError.Message()
+	}
+	switch code.Code() {
+	case consts.CodeInvalidParam.Code():
+		return consts.CodeInvalidParam, errorMessage(err, consts.CodeInvalidParam)
+	case consts.CodeUnauthorized.Code():
+		return consts.CodeUnauthorized, errorMessage(err, consts.CodeUnauthorized)
+	case consts.CodeForbidden.Code():
+		return consts.CodeForbidden, errorMessage(err, consts.CodeForbidden)
+	case consts.CodeNotFound.Code():
+		return consts.CodeNotFound, consts.CodeNotFound.Message()
+	case consts.CodeInternalError.Code():
+		return consts.CodeInternalError, consts.CodeInternalError.Message()
+	}
+	if code.Code() >= 10000 && code.Code() < 20000 {
+		return code, errorMessage(err, code)
+	}
+	switch code {
+	case gcode.CodeValidationFailed, gcode.CodeInvalidParameter:
+		return consts.CodeInvalidParam, errorMessage(err, consts.CodeInvalidParam)
+	case gcode.CodeNotFound:
+		return consts.CodeNotFound, consts.CodeNotFound.Message()
+	default:
+		// 其余框架码（内部错误、数据库错误、未知码等）统一按 50000 处理，避免暴露内部细节。
+		return consts.CodeInternalError, consts.CodeInternalError.Message()
+	}
+}
+
+func errorMessage(err error, code gcode.Code) string {
+	if msg := err.Error(); msg != "" {
+		return msg
+	}
+	return code.Message()
+}
+
+func normalizeStatus(status int) (gcode.Code, string) {
+	switch status {
+	case http.StatusUnauthorized:
+		return consts.CodeUnauthorized, consts.CodeUnauthorized.Message()
+	case http.StatusForbidden:
+		return consts.CodeForbidden, consts.CodeForbidden.Message()
+	case http.StatusNotFound:
+		return consts.CodeNotFound, consts.CodeNotFound.Message()
+	default:
+		if status >= http.StatusInternalServerError {
+			return consts.CodeInternalError, consts.CodeInternalError.Message()
+		}
+		return consts.CodeInvalidParam, consts.CodeInvalidParam.Message()
+	}
+}
+
+func logRequestError(r *ghttp.Request, err error, code gcode.Code) {
+	if consts.HTTPStatus(code.Code()) >= http.StatusInternalServerError {
+		g.Log().Errorf(r.Context(), "request failed: %+v", err)
+		return
+	}
+	g.Log().Warningf(r.Context(), "request failed: %s", err.Error())
 }

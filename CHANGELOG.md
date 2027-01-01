@@ -17,3 +17,7 @@
 - 后端底座：GoFrame 工程与强类型配置（含 `.env` / `GF_` 环境变量覆盖）、统一响应 `{code,message,data}` 与错误码/HTTP 状态映射、JWT 双 token 与 jti 黑名单（gcache/Redis 可选）、CORS/RequestLog/Response/Auth/Permission 中间件
 - `db:init` 数据库初始化（MySQL/SQLite 幂等 DDL + Go 种子框架）、10 张表与 `gf gen dao` 生成的数据层
 - CI 增加 `server` job（`go vet` / `go test` / `go build`）
+
+### Fixed
+
+- 统一响应中间件修复框架错误、panic 与未匹配路由路径：错误优先于已写缓冲，框架错误归一化为 40000/40400/50000，5xx 对外仅返回通用文案并记录完整错误；CORS/RequestLog/Response 改为全局中间件以覆盖未匹配路由与方法不匹配；移除对 Redis 适配器的隐式依赖并补充黑名单 Redis 客户端测试

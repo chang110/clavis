@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	_ "github.com/gogf/gf/contrib/nosql/redis/v2"
 	"github.com/gogf/gf/v2/database/gredis"
 	"github.com/gogf/gf/v2/os/gcache"
 )
@@ -57,8 +58,14 @@ func NewBlacklist(redisAddress string) (Blacklist, error) {
 	return &redisBlacklist{client: client}, nil
 }
 
+// redisClient 抽象仅用到的两个 Redis 命令，便于测试注入假客户端。
+type redisClient interface {
+	SetEX(ctx context.Context, key string, value any, ttlInSeconds int64) error
+	Exists(ctx context.Context, keys ...string) (int64, error)
+}
+
 type redisBlacklist struct {
-	client *gredis.Redis
+	client redisClient
 }
 
 func (b *redisBlacklist) Set(ctx context.Context, jti string, ttl time.Duration) error {

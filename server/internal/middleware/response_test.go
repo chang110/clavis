@@ -3,12 +3,15 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+
+	"github.com/chang110/clavis/internal/consts"
 )
 
 type responseAPI struct{}
@@ -50,11 +53,64 @@ func (c *responseAPI) Validate(_ context.Context, req *validateReq) (*okRes, err
 	return &okRes{Name: req.Name}, nil
 }
 
+type panicReq struct {
+	g.Meta `path:"/panic" method:"get"`
+}
+
+func (c *responseAPI) Panic(_ context.Context, _ *panicReq) (*okRes, error) {
+	panic("boom-secret")
+}
+
+type internalReq struct {
+	g.Meta `path:"/internal" method:"get"`
+}
+
+func (c *responseAPI) Internal(_ context.Context, _ *internalReq) (*okRes, error) {
+	return nil, gerror.NewCode(gcode.CodeInternalError, "secret internal detail")
+}
+
+type dbErrorReq struct {
+	g.Meta `path:"/db-error" method:"get"`
+}
+
+func (c *responseAPI) DBError(ctx context.Context, _ *dbErrorReq) (*okRes, error) {
+	_, err := g.DB().Model("cl_missing_table").Ctx(ctx).All()
+	return nil, err
+}
+
+type notFoundReq struct {
+	g.Meta `path:"/not-found" method:"get"`
+}
+
+func (c *responseAPI) NotFound(_ context.Context, _ *notFoundReq) (*okRes, error) {
+	return nil, gerror.NewCode(gcode.CodeNotFound, "secret-row-missing")
+}
+
+type invalidParamReq struct {
+	g.Meta `path:"/invalid-param" method:"get"`
+}
+
+func (c *responseAPI) InvalidParam(_ context.Context, _ *invalidParamReq) (*okRes, error) {
+	return nil, gerror.NewCode(gcode.CodeInvalidParameter, "field bad")
+}
+
+type unknownCodeReq struct {
+	g.Meta `path:"/unknown-code" method:"get"`
+}
+
+func (c *responseAPI) UnknownCode(_ context.Context, _ *unknownCodeReq) (*okRes, error) {
+	return nil, gerror.NewCode(gcode.New(999, "unknown-secret", nil), "unknown-secret")
+}
+
 func TestResponseMiddleware(t *testing.T) {
 	base := startServer(t, func(s *ghttp.Server) {
 		s.Use(Response())
 		s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 			group.Bind(&responseAPI{})
+		})
+		s.BindHandler("/raw-error-with-buffer", func(r *ghttp.Request) {
+			r.Response.Write("partial-secret")
+			r.SetError(gerror.NewCode(gcode.CodeInternalError, "secret internal detail"))
 		})
 	})
 
@@ -97,7 +153,121 @@ func TestResponseMiddleware(t *testing.T) {
 			t.Fatalf("status = %d, body = %s", status, body)
 		}
 		res := decodeResponse(t, body)
-		if res.Code != 50000 {
+		if res.Code != 50000 || res.Message != consts.CodeInternalError.Message() {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+		if strings.Contains(string(body), "database down") {
+			t.Fatalf("internal error leaked: %s", body)
+		}
+	})
+
+	t.Run("framework errors normalized without leaking internals", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			path       string
+			wantStatus int
+			wantCode   int
+			wantMsg    string
+			forbid     []string
+		}{
+			{
+				name:       "internal error code",
+				path:       "/api/v1/internal",
+				wantStatus: http.StatusInternalServerError,
+				wantCode:   50000,
+				wantMsg:    consts.CodeInternalError.Message(),
+				forbid:     []string{"secret internal detail"},
+			},
+			{
+				name:       "database error",
+				path:       "/api/v1/db-error",
+				wantStatus: http.StatusInternalServerError,
+				wantCode:   50000,
+				wantMsg:    consts.CodeInternalError.Message(),
+				forbid:     []string{"cl_missing_table", "SELECT"},
+			},
+			{
+				name:       "not found code",
+				path:       "/api/v1/not-found",
+				wantStatus: http.StatusNotFound,
+				wantCode:   40400,
+				wantMsg:    consts.CodeNotFound.Message(),
+				forbid:     []string{"secret-row-missing"},
+			},
+			{
+				name:       "invalid parameter code",
+				path:       "/api/v1/invalid-param",
+				wantStatus: http.StatusBadRequest,
+				wantCode:   40000,
+				wantMsg:    "field bad",
+			},
+			{
+				name:       "unknown framework code",
+				path:       "/api/v1/unknown-code",
+				wantStatus: http.StatusInternalServerError,
+				wantCode:   50000,
+				wantMsg:    consts.CodeInternalError.Message(),
+				forbid:     []string{"unknown-secret"},
+			},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				status, body := doRequest(t, http.MethodGet, base+c.path, "", nil)
+				if status != c.wantStatus {
+					t.Fatalf("status = %d, want %d, body = %s", status, c.wantStatus, body)
+				}
+				res := decodeResponse(t, body)
+				if res.Code != c.wantCode || res.Message != c.wantMsg {
+					t.Fatalf("unexpected response: %+v", res)
+				}
+				for _, s := range c.forbid {
+					if strings.Contains(string(body), s) {
+						t.Fatalf("response leaked %q: %s", s, body)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("panic is wrapped as internal error", func(t *testing.T) {
+		status, body := doRequest(t, http.MethodGet, base+"/api/v1/panic", "", nil)
+		if status != http.StatusInternalServerError {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeResponse(t, body)
+		if res.Code != 50000 || res.Message != consts.CodeInternalError.Message() {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+		for _, s := range []string{"boom-secret", "exception recovered"} {
+			if strings.Contains(string(body), s) {
+				t.Fatalf("panic response leaked %q: %s", s, body)
+			}
+		}
+	})
+
+	t.Run("buffer written before error is replaced", func(t *testing.T) {
+		status, body := doRequest(t, http.MethodGet, base+"/raw-error-with-buffer", "", nil)
+		if status != http.StatusInternalServerError {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeResponse(t, body)
+		if res.Code != 50000 || res.Message != consts.CodeInternalError.Message() {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+		for _, s := range []string{"partial-secret", "secret internal detail"} {
+			if strings.Contains(string(body), s) {
+				t.Fatalf("response leaked %q: %s", s, body)
+			}
+		}
+	})
+
+	t.Run("unmatched route wrapped", func(t *testing.T) {
+		status, body := doRequest(t, http.MethodGet, base+"/api/v1/missing", "", nil)
+		if status != http.StatusNotFound {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeResponse(t, body)
+		if res.Code != 40400 || res.Message != consts.CodeNotFound.Message() {
 			t.Fatalf("unexpected response: %+v", res)
 		}
 	})

@@ -14,7 +14,7 @@
 | 新增权限码 | 模块 seed 的按钮节点 `permission` | 角色管理绑定 | `docs/permissions.md`（CI 校验） |
 | 新增配置项 | `server/manifest/config/config.yaml` + 读取处 | `server/.env.example` | `docs/configuration.md` |
 | 新增错误码 | `server/internal/consts/code.go` | — | `docs/architecture.md` |
-| 新增中间件 | `server/internal/middleware/` | `internal/cmd/router.go` 挂到分组 | `docs/architecture.md` |
+| 新增中间件 | `server/internal/middleware/` | `internal/cmd/router.go`：CORS/RequestLog/Response 用 `s.Use` 全局挂载，Auth/Permission 挂 `/api/v1` 分组 | `docs/architecture.md` |
 | 只加菜单（不改代码） | 后台「系统管理 → 菜单管理」 | — | — |
 
 ## 新增一个 API（已有模块）
@@ -46,11 +46,13 @@
 ### router.go 结构（全站唯一路由/中间件注册处）
 
 ```go
+s.Use(
+    middleware.CORS(cfg.CORS.AllowOrigins),
+    middleware.RequestLog(),
+    middleware.Response(),
+)
 s.Group("/api/v1", func(group *ghttp.RouterGroup) {
     group.Middleware(
-        middleware.CORS(cfg.CORS.AllowOrigins),
-        middleware.RequestLog(),
-        middleware.Response(),
         middleware.Auth(tokens),
         middleware.Permission(),
     )
@@ -63,7 +65,8 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 })
 ```
 
-- 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码
+- 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；CORS/RequestLog/Response 必须全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），Auth/Permission 只挂在 `/api/v1` 分组
+- `RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；5xx 对外只返回通用文案，完整错误写日志
 - 阶段 2 尚无业务模块，`group.Bind` 留待阶段 3 接入 `auth`/`system`/`example`
 
 ## 新增前端页面
