@@ -7,7 +7,7 @@
  * - 检查项：
  *   1. 必需文档存在且非空
  *   2. Markdown 相对链接有效（逐行剥离围栏代码块与行内代码，忽略外链与锚点）
- *   3. 关键文件头部前 40 行含「约定」或 CONVENTION 注释（按 glob 匹配，文件不存在则跳过）
+ *   3. 关键文件头部前 40 行含「约定」或 CONVENTION 注释（按 glob 匹配，文件不存在则跳过；测试文件除外）
  *   4. docs/permissions.md 权限码与 server/internal/bootstrap/seed/*.go 中的权限码一致（两者都存在时才检查）
  * - 新增必需文档 / 关键文件 glob / 检查项时，同步更新本文件与 docs/development.md。
  */
@@ -38,6 +38,8 @@ const REQUIRED_FILES = [
   'docs/roadmap.md',
 ];
 
+// 说明：生成文件（dao/entity/do/service）不在此列表，由 "Code generated ... DO NOT EDIT" 标记约束；
+// 测试文件（*_test.go、*.test.ts、*.spec.ts）不要求「约定」文件头。
 const HEADER_CONVENTION_PATTERNS = [
   'server/internal/cmd/router.go',
   'server/internal/cmd/cmd.go',
@@ -163,6 +165,7 @@ const headerMatchers = HEADER_CONVENTION_PATTERNS.map((p) => [p, globToRegExp(p)
 for (const [pattern, re] of headerMatchers) {
   for (const rel of allFiles) {
     if (!re.test(rel)) continue;
+    if (/_test\.go$|\.(test|spec)\.ts$/.test(rel)) continue;
     const head = readFileSync(join(root, rel), 'utf8').split('\n').slice(0, 40).join('\n');
     if (!/约定|CONVENTION/.test(head)) fail(`文件头缺少「约定」注释: ${rel}`);
   }
