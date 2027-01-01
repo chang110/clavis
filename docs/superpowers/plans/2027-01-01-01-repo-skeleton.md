@@ -700,7 +700,7 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 - [ ] 四件套齐全：`api`、`controller`、`logic`、`service`（数据表另有 `dao`/`entity`/`do`）
 - [ ] 新模块已在 `internal/cmd/router.go` 登记；新 API 无需改 router
 - [ ] 菜单/按钮权限已在 `seed_<module>.go` 定义；新 seed 文件已在 `seed.go` 的 `All` 登记
-- [ ] `cl_api` 可由启动同步 / `POST /system/apis/sync` 自动补齐（不手工维护 API 种子）
+- [ ] `cl_api` 可由启动同步 / `POST /api/v1/system/apis/sync` 自动补齐（不手工维护 API 种子）
 - [ ] 两份 DDL 同步修改且幂等
 - [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
 - [ ] 新增逻辑有测试
@@ -1053,7 +1053,7 @@ node scripts/check-docs.mjs
 
 ## 常见问题
 
-- **Go 版本不够**：确认 `go env GOTOOLCHAIN=auto`，或安装 Go 1.25+
+- **Go 版本不够**：确认 `go env GOTOOLCHAIN` 为 `auto`（必要时 `go env -w GOTOOLCHAIN=auto`），或安装 Go 1.25+
 - **pnpm 版本不对**：执行 `corepack enable`，或 `npm i -g pnpm@11.16.0`
 - **端口占用**：改 `server/manifest/config/config.yaml` 的 `server.address`
 ````

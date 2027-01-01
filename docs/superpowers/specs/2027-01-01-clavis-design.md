@@ -61,7 +61,7 @@ clavis/
 │   │   │   └── example/
 │   │   ├── dao/                             # gf gen dao 生成
 │   │   ├── logic/                           # 业务实现
-│   │   ├── middleware/                      # Response / Auth / Permission / CORS
+│   │   ├── middleware/                      # CORS / Response / RequestLog / Auth / Permission
 │   │   ├── model/
 │   │   │   ├── do/                          # gf gen dao 生成
 │   │   │   ├── entity/                      # gf gen dao 生成
@@ -340,7 +340,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
   - 首页：目录 `Dashboard`（`/dashboard`，redirect `/dashboard/index`）→ 概览 `DashboardHome`（path `index`，component `/dashboard/index`，affix，页面文件 `views/dashboard/index.vue`）
   - 系统管理 `/system` → 用户管理 `/system/user/index`、角色管理 `/system/role/index`、菜单管理 `/system/menu/index`、接口管理 `/system/api/index`、字典管理 `/system/dict/index`（每个页面下挂对应按钮权限节点，含 permission）
   - 示例管理 `/example` → 文章管理 `/example/article/index`
-- API：不必手工在 seed 中列全量——服务启动时 `syncApiOnStart` 会按已注册路由自动补齐 `cl_api` 记录（按 `(method, path)` 唯一键）；`db:init` 之后首次启动即完成同步，也可调用 `POST /system/apis/sync` 手动补齐
+- API：不必手工在 seed 中列全量——服务启动时 `syncApiOnStart` 会按已注册路由自动补齐 `cl_api` 记录（按 `(method, path)` 唯一键）；`db:init` 之后首次启动即完成同步，也可调用 `POST /api/v1/system/apis/sync` 手动补齐
 - 字典：`article_category`（技术/产品/随笔）、`common_status`（启用/禁用）
 - 示例文章：3 条数据
 
@@ -428,12 +428,12 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 | 阶段 | 代码内容 | 同步产出/更新的文档 | 完成标准 |
 |---|---|---|---|
-| 1 | 仓库骨架：Makefile、CI、deploy 模板 | `LICENSE`、`THIRD_PARTY_NOTICES.md`（初版）、`README.md`+`README.en.md`（骨架版）、`CONTRIBUTING.md`、`CHANGELOG.md`（Unreleased 段）、PR/Issue 模板、CI 合规与文档检查、**`AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`（AI 协作约定，§12）** | 目录齐全，CI 可跑，合规与文档检查通过 |
+| 1 | 仓库骨架：Makefile、CI | `LICENSE`、`THIRD_PARTY_NOTICES.md`（初版）、`README.md`+`README.en.md`（骨架版）、`CONTRIBUTING.md`、`CHANGELOG.md`（Unreleased 段）、PR/Issue 模板、CI 合规与文档检查、**`AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`（AI 协作约定，§12）** | 目录齐全，CI 可跑，合规与文档检查通过 |
 | 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、DDL（mysql+sqlite）、Go 种子框架 | `docs/architecture.md`（后端分层/中间件/鉴权链路）、`docs/configuration.md`、`docs/database.md`、`docs/development.md`（环境/启动/db:init）、`CHANGELOG.md`；关键文件头约定注释（`router.go`、`seed.go`、`config.yaml`、两份 DDL、`consts/code.go`、`middleware/*`） | `go run main.go db:init` 成功且幂等，服务启动；文档中的命令实测可跑 |
 | 3 | server 业务：auth/user/role/menu/api/dict/example | `docs/extension.md`（新增 API/模块流程，用 example 模块作为实证范例）、`docs/backend.md`、`docs/permissions.md`（RBAC 模型与权限码清单）、`docs/database.md`/`configuration.md` 随实现校对、`CHANGELOG.md`；`seed_<module>.go`、`api/<module>/v1/*.go` 文件头约定 | 冒烟脚本全绿 |
 | 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | `docs/frontend.md`、`web/README.md`、README 快速开始完善、`docs/permissions.md`（前端按钮权限码）、`CHANGELOG.md`；前端关键文件头约定（`preferences.ts`、`router/access.ts`、`api/request.ts`、`api/system/*`、页面模板） | 登录进入后台，各页面可 CRUD |
 | 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
-| 6 | 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
+| 6 | deploy 模板（`deploy/docker-compose.yml`、`Dockerfile.server`、`nginx.conf`） + 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
 
 ## 8. 关键决策记录
 
@@ -615,7 +615,7 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
 ```go
 func registerRoutes(s *ghttp.Server) {
     s.Group("/api/v1", func(group *ghttp.RouterGroup) {
-        group.Middleware(middleware.CORS, middleware.Response, middleware.Auth, middleware.Permission)
+        group.Middleware(middleware.CORS, middleware.Response, middleware.RequestLog, middleware.Auth, middleware.Permission)
         group.Bind(
             auth.NewV1(),    // /auth/codes、/user/info、/menu/all（公开路径由 Auth 白名单放行）
             system.NewV1(),  // /system/**
@@ -643,7 +643,7 @@ func registerRoutes(s *ghttp.Server) {
 - [ ] 接口/模块四件套齐全：`api`、`controller`、`logic`、`service`（数据表另有 `dao`/`entity`/`do`）
 - [ ] 新模块已在 `internal/cmd/router.go` 的 `group.Bind(...)` 登记；新 API 无需改 router（`Bind` 自动注册）
 - [ ] 菜单/按钮权限已在 `seed_<module>.go` 定义；新 seed 文件已在 `seed.go` 的 `All` 登记
-- [ ] `cl_api` 可通过启动同步 / `POST /system/apis/sync` 自动补齐（不手工维护 API 种子）
+- [ ] `cl_api` 可通过启动同步 / `POST /api/v1/system/apis/sync` 自动补齐（不手工维护 API 种子）
 - [ ] DDL 两份（mysql + sqlite）同步修改且可重复执行
 - [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
 - [ ] 新增逻辑有测试；冒烟脚本仍全绿

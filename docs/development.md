@@ -58,6 +58,6 @@ node scripts/check-docs.mjs
 
 ## 常见问题
 
-- **Go 版本不够**：确认 `go env GOTOOLCHAIN=auto`，或安装 Go 1.25+
+- **Go 版本不够**：确认 `go env GOTOOLCHAIN` 为 `auto`（必要时 `go env -w GOTOOLCHAIN=auto`），或安装 Go 1.25+
 - **pnpm 版本不对**：执行 `corepack enable`，或 `npm i -g pnpm@11.16.0`
 - **端口占用**：改 `server/manifest/config/config.yaml` 的 `server.address`
