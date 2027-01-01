@@ -46,6 +46,8 @@ cd server && go run main.go db:init && go run main.go
 cd web && pnpm install && pnpm dev:ele
 ```
 
+后端地址 http://127.0.0.1:8000（接口前缀 `/api/v1`），前端 http://localhost:5777。
+
 默认管理员：`admin / 123456`（首次登录后请修改）。
 
 ## 文档

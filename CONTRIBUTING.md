@@ -16,8 +16,8 @@
 4. 本地检查：
 
 ```bash
-cd server && go vet ./... && go test ./...
-cd web && pnpm check:type && pnpm build:ele
+(cd server && go vet ./... && go test ./...)
+(cd web && pnpm check:type && pnpm build:ele)
 node scripts/check-docs.mjs
 ```
 
