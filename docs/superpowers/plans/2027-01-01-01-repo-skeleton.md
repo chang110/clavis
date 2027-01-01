@@ -1145,16 +1145,16 @@ cd /root/project/clavis && git add docs/*.md && git commit -m "docs: add docs sk
  * 文档与约定检查（CI docs-check 与本地 `node scripts/check-docs.mjs` 使用）。
  *
  * 约定（详见 docs/development.md 与 docs/superpowers/specs/2027-01-01-clavis-design.md §10.5、§12.5）：
- * - 只使用 Node 内置模块，无第三方依赖（Node >= 20）。
+ * - 只使用 Node 内置模块，无第三方依赖（Node >= 20.11，依赖 import.meta.dirname）。
  * - 检查项：
  *   1. 必需文档存在且非空
- *   2. Markdown 相对链接有效
- *   3. 关键文件头部前 40 行含「约定」注释（文件存在时才检查）
+ *   2. Markdown 相对链接有效（逐行剥离围栏代码块与行内代码，忽略外链与锚点）
+ *   3. 关键文件头部前 40 行含「约定」或 CONVENTION 注释（按 glob 匹配，文件不存在则跳过）
  *   4. docs/permissions.md 权限码与 server/internal/bootstrap/seed/*.go 中的权限码一致（两者都存在时才检查）
- * - 新增必需文档 / 关键文件 / 检查项时，同步更新本文件与 docs/development.md。
+ * - 新增必需文档 / 关键文件 glob / 检查项时，同步更新本文件与 docs/development.md。
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 
@@ -1180,20 +1180,27 @@ const REQUIRED_FILES = [
   'docs/roadmap.md',
 ];
 
-const HEADER_CONVENTION_FILES = [
+const HEADER_CONVENTION_PATTERNS = [
   'server/internal/cmd/router.go',
   'server/internal/cmd/cmd.go',
   'server/internal/bootstrap/seed/seed.go',
-  'server/internal/bootstrap/seed/seed_system.go',
-  'server/api/system/v1/user.go',
-  'server/internal/middleware/response.go',
+  'server/internal/bootstrap/seed/seed_*.go',
+  'server/api/*/v1/*.go',
+  'server/internal/controller/*/*.go',
+  'server/internal/logic/*/*.go',
+  'server/internal/middleware/*.go',
   'server/internal/consts/code.go',
   'server/manifest/config/config.yaml',
-  'server/manifest/sql/mysql.sql',
-  'server/manifest/sql/sqlite.sql',
+  'server/manifest/sql/*.sql',
+  'server/hack/config.yaml',
   'web/apps/web-ele/src/preferences.ts',
-  'web/apps/web-ele/src/router/access.ts',
+  'web/apps/web-ele/src/router/*.ts',
   'web/apps/web-ele/src/api/request.ts',
+  'web/apps/web-ele/src/api/core/*.ts',
+  'web/apps/web-ele/src/views/**/index.vue',
+  'web/apps/web-ele/.env.*',
+  'scripts/check-docs.mjs',
+  '.github/workflows/ci.yml',
 ];
 
 const errors = [];
@@ -1211,55 +1218,122 @@ for (const rel of REQUIRED_FILES) {
   }
 }
 
-// 2. Markdown 相对链接检查（跳过代码块与外部链接）
-const mdFiles = [];
+// 遍历仓库一次，收集相对路径（posix 分隔符）
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.turbo']);
+const allFiles = [];
 const walk = (dir) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', '.git', 'dist', '.turbo'].includes(entry.name)) continue;
+    if (SKIP_DIRS.has(entry.name)) continue;
     const abs = join(dir, entry.name);
     if (entry.isDirectory()) walk(abs);
-    else if (entry.name.endsWith('.md')) mdFiles.push(abs);
+    else if (entry.isFile()) allFiles.push(relative(root, abs).split('\\').join('/'));
   }
 };
 walk(root);
 
-const linkRe = /\[[^\]]*\]\(([^)]+)\)/g;
-for (const file of mdFiles) {
-  const raw = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '');
+// 2. Markdown 链接检查（逐行剥离围栏代码块与行内代码，忽略外链与锚点）
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const stripInlineCode = (line) => line.replace(/``[^`]*``/g, '').replace(/`[^`]*`/g, '');
+const stripCode = (text) => {
+  const kept = [];
+  let open = null;
+  for (const line of text.split('\n')) {
+    if (open) {
+      const m = FENCE_OPEN_RE.exec(line);
+      if (m && m[1][0] === open.char && m[1].length >= open.length && m[2].trim() === '') {
+        open = null;
+      }
+      continue;
+    }
+    const m = FENCE_OPEN_RE.exec(line);
+    if (m) {
+      open = { char: m[1][0], length: m[1].length };
+      continue;
+    }
+    kept.push(stripInlineCode(line));
+  }
+  return kept.join('\n');
+};
+
+const linkRe = /\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+["'][^"']*["'])?\s*\)/g;
+const schemeRe = /^[A-Za-z][A-Za-z0-9+.-]*:/;
+const decodePath = (p) => {
+  try {
+    return decodeURIComponent(p);
+  } catch {
+    return p;
+  }
+};
+for (const rel of allFiles) {
+  if (!rel.endsWith('.md')) continue;
+  const file = join(root, rel);
+  const raw = stripCode(readFileSync(file, 'utf8'));
   for (const m of raw.matchAll(linkRe)) {
-    const target = m[1].trim().split(/\s+/)[0].split('#')[0];
-    if (!target || /^(https?:|mailto:|#)/.test(target)) continue;
-    const abs = resolve(dirname(file), target);
-    if (!existsSync(abs)) fail(`失效链接: ${relative(root, file)} -> ${target}`);
+    const target = (m[1] ?? m[2] ?? '').trim();
+    if (!target || target.startsWith('#') || schemeRe.test(target) || target.startsWith('//')) continue;
+    const hash = target.indexOf('#');
+    const pathPart = decodePath(hash >= 0 ? target.slice(0, hash) : target);
+    if (!pathPart) continue;
+    const abs = pathPart.startsWith('/')
+      ? resolve(root, pathPart.slice(1))
+      : resolve(dirname(file), pathPart);
+    if (!existsSync(abs)) fail(`失效链接: ${rel} -> ${target}`);
   }
 }
 
-// 3. 关键文件头「约定」注释（文件存在时才检查）
-for (const rel of HEADER_CONVENTION_FILES) {
-  const abs = join(root, rel);
-  if (!existsSync(abs) || !statSync(abs).isFile()) continue;
-  const head = readFileSync(abs, 'utf8').split('\n').slice(0, 40).join('\n');
-  if (!/约定|CONVENTION/.test(head)) fail(`文件头缺少「约定」注释: ${rel}`);
+// 3. 关键文件头「约定」注释（glob 匹配，文件存在时才检查）
+const globToRegExp = (pattern) => {
+  let re = '^';
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '*') {
+      if (pattern[i + 1] === '*') {
+        re += '.*';
+        i++;
+      } else {
+        re += '[^/]*';
+      }
+    } else if (/[.+?^${}()|[\]\\]/.test(ch)) {
+      re += `\\${ch}`;
+    } else {
+      re += ch;
+    }
+  }
+  return new RegExp(`${re}$`);
+};
+const headerMatchers = HEADER_CONVENTION_PATTERNS.map((p) => [p, globToRegExp(p)]);
+for (const [pattern, re] of headerMatchers) {
+  for (const rel of allFiles) {
+    if (!re.test(rel)) continue;
+    const head = readFileSync(join(root, rel), 'utf8').split('\n').slice(0, 40).join('\n');
+    if (!/约定|CONVENTION/.test(head)) fail(`文件头缺少「约定」注释: ${rel}`);
+  }
 }
 
-// 4. 权限码一致性（docs/permissions.md <-> seed/*.go），两者都存在时才检查
+// 4. 权限码一致性（docs/permissions.md <-> seed/*.go），两者都存在且 seed 有非测试 .go 时才检查
 const permsDoc = join(root, 'docs/permissions.md');
 const seedDir = join(root, 'server/internal/bootstrap/seed');
-const codeRe = /[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*/g;
+const codeRe =
+  /(?<![A-Za-z0-9_:-])[a-z][a-z0-9_-]*:[a-z0-9][a-z0-9_-]*:[a-z][a-z0-9_-]*(?![A-Za-z0-9_-])/g;
 if (existsSync(permsDoc) && existsSync(seedDir)) {
-  const docCodes = new Set();
-  for (const m of readFileSync(permsDoc, 'utf8').matchAll(codeRe)) docCodes.add(m[0]);
-  const seedCodes = new Set();
-  for (const entry of readdirSync(seedDir)) {
-    if (!entry.endsWith('.go') || entry.endsWith('_test.go')) continue;
-    const src = readFileSync(join(seedDir, entry), 'utf8');
-    for (const m of src.matchAll(codeRe)) seedCodes.add(m[0]);
+  const seedSources = [];
+  for (const entry of readdirSync(seedDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.go') || entry.name.endsWith('_test.go')) continue;
+    seedSources.push(readFileSync(join(seedDir, entry.name), 'utf8').replace(/\/\/[^\n]*/g, ''));
   }
-  for (const c of seedCodes) {
-    if (!docCodes.has(c)) fail(`权限码未写入 docs/permissions.md: ${c}`);
-  }
-  for (const c of docCodes) {
-    if (!seedCodes.has(c)) fail(`docs/permissions.md 中的权限码未在 seed 定义: ${c}`);
+  if (seedSources.length > 0) {
+    const docCodes = new Set();
+    for (const m of readFileSync(permsDoc, 'utf8').matchAll(codeRe)) docCodes.add(m[0]);
+    const seedCodes = new Set();
+    for (const src of seedSources) {
+      for (const m of src.matchAll(codeRe)) seedCodes.add(m[0]);
+    }
+    for (const c of seedCodes) {
+      if (!docCodes.has(c)) fail(`权限码未写入 docs/permissions.md: ${c}`);
+    }
+    for (const c of docCodes) {
+      if (!seedCodes.has(c)) fail(`docs/permissions.md 中的权限码未在 seed 定义: ${c}`);
+    }
   }
 }
 
@@ -1271,10 +1345,10 @@ if (errors.length > 0) {
 console.log('docs-check 通过');
 ```
 
-- [ ] **Step 2: 运行脚本，验证通过**
+- [ ] **Step 2: 运行脚本，验证输出**
 
 Run: `cd /root/project/clavis && node scripts/check-docs.mjs`
-Expected: 输出 `docs-check 通过`，退出码 0。
+Expected: 此时仅有 1 项预期失败：`失效链接: CONTRIBUTING.md -> ./.github/PULL_REQUEST_TEMPLATE.md`（该模板由 Task 7 创建，创建后输出 `docs-check 通过`），退出码 1；不得有其他失败项。
 
 - [ ] **Step 3: 制造一个错误验证脚本能失败（临时改动，验证后立即还原）**
 
@@ -1282,12 +1356,12 @@ Run:
 ```bash
 cd /root/project/clavis && printf '\n[x](./not-exists.md)\n' >> README.md && node scripts/check-docs.mjs; echo "exit=$?"; git checkout -- README.md
 ```
-Expected: 输出包含 `失效链接: README.md -> ./not-exists.md` 与 `exit=1`；`git checkout -- README.md` 恢复文件。
+Expected: 输出包含 `失效链接: README.md -> ./not-exists.md` 与 `exit=1`（其余失败项与 Step 2 相同）；`git checkout -- README.md` 恢复文件。
 
-- [ ] **Step 4: 再次运行脚本确认通过并提交**
+- [ ] **Step 4: 再次运行脚本确认结果并提交**
 
 Run: `cd /root/project/clavis && node scripts/check-docs.mjs`
-Expected: `docs-check 通过`
+Expected: 仍只有 Step 2 列出的 1 项预期失败（Task 7 后全部通过）。
 
 ```bash
 cd /root/project/clavis && git add scripts/check-docs.mjs && git commit -m "chore: add docs and conventions check script"
