@@ -1,0 +1,42 @@
+# 配置说明
+
+配置文件：`server/manifest/config/config.yaml`。支持 GoFrame 环境变量覆盖（`GF_` 前缀，如 `GF_DATABASE_DEFAULT_LINK`）。
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `server.address` | `:8000` | HTTP 监听地址 |
+| `server.openapiPath` | `/api.json` | OpenAPI JSON 路径 |
+| `server.swaggerPath` | `/swagger` | Swagger UI 路径 |
+| `logger.level` | `all` | 日志级别 |
+| `logger.stdout` | `true` | 是否输出到标准输出 |
+| `database.default.link` | MySQL link | 数据库连接串；SQLite 示例 `sqlite::@file(./clavis.db)` |
+| `database.default.debug` | `true` | 是否打印 SQL 调试日志（生产建议 `false`） |
+| `jwt.secret` | `change-me-in-production` | JWT 签名密钥（生产必须修改） |
+| `jwt.accessExpire` | `30m` | access token 有效期 |
+| `jwt.refreshExpire` | `168h` | refresh token 有效期（7 天） |
+| `jwt.cookieName` | `clavis_refresh_token` | refresh token 的 Cookie 名 |
+| `jwt.cookieSecure` | `false` | 生产 HTTPS 环境应设为 `true` |
+| `redis.address` | 空 | 配置后黑名单改用 Redis，否则用本地 gcache |
+| `cors.allowOrigins` | `*` | 允许的跨域来源 |
+| `app.syncApiOnStart` | `true` | 启动时自动同步路由到 `cl_api`（幂等，只增不删） |
+
+## 环境变量
+
+| 环境变量 | 对应配置 | 示例 |
+|---|---|---|
+| `GF_SERVER_ADDRESS` | `server.address` | `:8000` |
+| `GF_DATABASE_DEFAULT_LINK` | `database.default.link` | `sqlite::@file(./clavis.db)` |
+| `GF_JWT_SECRET` | `jwt.secret` | 随机长串 |
+| `GF_REDIS_ADDRESS` | `redis.address` | `127.0.0.1:6379` |
+
+完整环境变量见 `.env.example`（后端部署）。
+
+## 前端环境变量
+
+| 变量 | 文件 | 值 | 说明 |
+|---|---|---|---|
+| `VITE_GLOB_API_URL` | `web/apps/web-ele/.env.development` / `.env.production` | `/api/v1` | 接口前缀，须与后端一致 |
+| `VITE_NITRO_MOCK` | `web/apps/web-ele/.env.development` | `false` | 关闭 Vben mock |
+| `VITE_PORT` | `web/apps/web-ele/.env.development` | `5777` | 开发端口 |
+
+修改任何配置项后，请同步更新本文件与 `.env.example`。
