@@ -3,7 +3,7 @@
 // 约定（详见 docs/configuration.md）：
 //   - 配置项唯一来源是 server/manifest/config/config.yaml；新增/删除配置项时同步 docs/configuration.md 与 server/.env.example。
 //   - 本包只做配置读取与类型化；业务代码通过 Load 读取后注入（或从依赖中获得），不要把 g.Cfg().MustGet 散落在业务逻辑里。
-//   - 环境变量覆盖沿用 GoFrame 的 GF_ 前缀机制，不另造前缀。
+//   - 环境变量覆盖沿用 GoFrame 的 GF_ 前缀机制；ApplyEnvOverrides 显式应用 .env 与 GF_ 变量，不另造前缀。
 package config
 
 import (
@@ -48,6 +48,9 @@ type Redis struct {
 
 // Load 从 GoFrame 配置（manifest/config/config.yaml + 环境变量覆盖）读取并校验配置。
 func Load(ctx context.Context) (*Config, error) {
+	if err := ApplyEnvOverrides(ctx); err != nil {
+		return nil, err
+	}
 	cfg := &Config{
 		JWT: JWT{
 			Secret:        g.Cfg().MustGet(ctx, "jwt.secret").String(),

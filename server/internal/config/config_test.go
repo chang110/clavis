@@ -57,6 +57,20 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadAppliesEnvOverrides(t *testing.T) {
+	setConfigContent(t, testConfig)
+	t.Setenv("GF_JWT_SECRET", "env-secret")
+	t.Setenv("GF_REDIS_ADDRESS", "127.0.0.1:6379")
+	t.Setenv("GF_APP_SYNCAPIONSTART", "false")
+	cfg, err := Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.JWT.Secret != "env-secret" || cfg.Redis.Address != "127.0.0.1:6379" || cfg.App.SyncApiOnStart {
+		t.Fatalf("env overrides not applied: %+v", cfg)
+	}
+}
+
 func TestLoadRejectsInvalidDuration(t *testing.T) {
 	setConfigContent(t, strings.Replace(testConfig, `"30m"`, `"bad"`, 1))
 	if _, err := Load(context.Background()); err == nil {

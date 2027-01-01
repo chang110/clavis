@@ -15,11 +15,15 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"github.com/chang110/clavis/internal/bootstrap/seed"
+	"github.com/chang110/clavis/internal/config"
 	sqlfs "github.com/chang110/clavis/manifest/sql"
 )
 
 // Run 执行当前驱动对应的 DDL，然后按顺序执行所有已登记的种子模块。
 func Run(ctx context.Context) error {
+	if err := config.ApplyEnvOverrides(ctx); err != nil {
+		return err
+	}
 	driver, err := driverName(ctx)
 	if err != nil {
 		return err

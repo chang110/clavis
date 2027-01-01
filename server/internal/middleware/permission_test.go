@@ -2,13 +2,10 @@ package middleware
 
 import (
 	"context"
-	"fmt"
-	"path/filepath"
 	"testing"
 
 	_ "github.com/gogf/gf/contrib/drivers/sqlite/v2"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gcfg"
 
 	"github.com/chang110/clavis/internal/bootstrap/dbinit"
 	"github.com/chang110/clavis/internal/consts"
@@ -17,12 +14,6 @@ import (
 
 func setupPermissionDB(t *testing.T) context.Context {
 	t.Helper()
-	adapter, ok := g.Cfg().GetAdapter().(*gcfg.AdapterFile)
-	if !ok {
-		t.Fatalf("unexpected config adapter type %T", g.Cfg().GetAdapter())
-	}
-	link := fmt.Sprintf("sqlite::@file(%s)", filepath.ToSlash(filepath.Join(t.TempDir(), "permission-test.db")))
-	adapter.SetContent(fmt.Sprintf("database:\n  default:\n    link: %q\n", link))
 	ctx := context.Background()
 	if err := dbinit.Run(ctx); err != nil {
 		t.Fatalf("init db: %v", err)
