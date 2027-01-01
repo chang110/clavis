@@ -121,7 +121,7 @@ clavis/
 基线：Vben Admin v5.7.0（代码取 `v5.7.0` tag，不取 main 分支；保留上游目录 `packages/`、`internal/` 结构，便于后续同步上游）。
 
 - 保留：`apps/web-ele`、`packages/`、`internal/`、根配置（`pnpm-workspace.yaml`、`turbo.json`、`package.json`、lint/style 配置）
-- **必须保留**：`web/LICENSE`（Vben 上游 MIT 原文）、`packages/@core/base/design/src/fonts/OFL.txt`（字体 SIL OFL 1.1 许可文本）、`internal/vite-config/src/plugins/license.ts`（构建时注入上游版权头）——详见 §9
+- **必须保留**：`web/LICENSE`（Vben 上游 MIT 原文）、`internal/vite-config/src/plugins/license.ts`（构建时注入上游版权头）——详见 §9。注：基线 v5.7.0 未内置字体资源（`packages/@core/base/design/src/fonts/OFL.txt` 仅存在于上游 main 分支，v5.7.0 tag 中不存在）；若后续升级 Vben 引入字体资源，必须同时保留其 `OFL.txt`
 - 删除：`apps/web-antd`、`apps/web-antdv-next`、`apps/web-naive`、`apps/web-tdesign`、`apps/backend-mock`、`playground`、`docs`、`apps/web-ele/src/views/demos`、`apps/web-ele/src/views/dashboard`（改用自有首页页面）
 - 同步修改：从 `pnpm-workspace.yaml` 的 `packages` 列表移除 `docs`、`playground`；裁剪后重新生成并提交 `web/pnpm-lock.yaml`
 - `web/README.md` 记录：上游基线版本与来源链接、许可证与版权声明、裁剪与修改清单、后续同步上游的方法
@@ -410,7 +410,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 - job `server`：setup-go 1.25 → `go vet ./...` → `go test ./...` → `go build ./...`（工作目录 `server`）
 - job `web`：setup-node 24 + pnpm 11.16.0 → `pnpm install --frozen-lockfile` → `pnpm check:type`（= `turbo run typecheck`）→ `pnpm build:ele`（= `pnpm run build --filter=@vben/web-ele`）（工作目录 `web`）
-- job `license-check`：校验根 `LICENSE`、`web/LICENSE`（与上游 Vben 原文一致）、`THIRD_PARTY_NOTICES.md`、`web/README.md`、字体 `OFL.txt` 存在且非空（§9.2）
+- job `license-check`：校验根 `LICENSE`、`web/LICENSE`（与上游 Vben 原文一致）、`THIRD_PARTY_NOTICES.md`、`web/README.md` 存在且非空（§9.2）
 - job `docs-check`：运行 `scripts/check-docs.mjs`，校验 Markdown 相对链接、必需文档存在且非空、`docs/permissions.md` 权限码与种子 SQL 一致（§10.5）
 
 ### 6.4 端到端验收（手动 + 冒烟脚本）
@@ -447,7 +447,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | API 风格 | `/api/v1` + RESTful 资源路径 | 语义清晰，便于 OpenAPI 生成与后续扩展 |
 | 菜单路由 | 后端菜单树驱动（Vben backend 模式） | 菜单可运行时配置 |
 | 前端基线 | Vben Admin 5.7.0 裁剪为 `web-ele` | 保留上游内核，便于升级 |
-| 版权合规 | 保留上游 LICENSE 与版权声明、维护 `THIRD_PARTY_NOTICES.md`、CI 校验 | 遵循 MIT 与 OFL 的声明保留义务（§9） |
+| 版权合规 | 保留上游 LICENSE 与版权声明、维护 `THIRD_PARTY_NOTICES.md`、CI 校验 | 遵循 MIT 的声明保留义务（§9） |
 | 文档同步 | 文档与代码同提交 + 阶段 Gate + CI 文档检查 | 开源项目交付质量的一部分，避免文档腐化（§10） |
 | AI 可读性 | `AGENTS.md` 权威入口 + 关键文件头「约定」注释 + CI 校验 | 让后来的 AI/开发者就地读到约定，按规范扩展（§12） |
 
@@ -461,7 +461,6 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 |---|---|---|---|---|
 | GoFrame v2 | MIT | `Copyright (c) 2017 GoFrame Team https://goframe.org` | `go.mod` 依赖，不复制源码、不 vendor | 在第三方声明中注明；不复制即无需在仓库内附带其 LICENSE 全文 |
 | Vue Vben Admin v5.7 | MIT | `Copyright (c) 2024-present, Vben` | 代码裁剪复制到 `web/` | 保留上游 `LICENSE` 原文；保留源码内既有版权注释；声明派生关系（§9.2） |
-| Vben 内置字体（Noto） | SIL OFL 1.1 | `Copyright 2022 The Noto Project Authors` | 随 `web/` 复制 | 保留 `packages/@core/base/design/src/fonts/OFL.txt` 原文 |
 | Go 直接依赖（如 `github.com/golang-jwt/jwt/v5` MIT、`golang.org/x/crypto` BSD-3-Clause） | MIT / BSD-3-Clause | 各自上游 | `go.mod` 依赖 | 列入第三方声明 |
 | npm 直接依赖（Element Plus、Vue、Vite、axios、pinia 等） | MIT 为主 | 各自上游 | `pnpm` 依赖，`pnpm-lock.yaml` 锁定 | 列入第三方声明；不再单独复制每个包的 LICENSE |
 | Clavis 自身代码 | MIT | 见根 `LICENSE` | — | — |
@@ -474,19 +473,19 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 4. **保留上游版权痕迹**：
    - 不删除源码中既有的版权/许可注释与 `@vben` 包名、作者信息
    - 保留 `internal/vite-config/src/plugins/license.ts`，构建产物继续注入 Vben 版权头
-   - 保留字体目录下的 `OFL.txt` 及上游随附的任何许可文件
+   - 保留上游随附的任何许可文件（基线 v5.7.0 tag 无字体资源；若升级后引入字体等 OFL 资源，须保留其 `OFL.txt`）
    - 修改 Vben 文件时只做必要改动，不抹除原始署名；新增的业务文件不冒用上游署名
 5. **`THIRD_PARTY_NOTICES.md`**（仓库根）：
    - 列出 GoFrame、Vue Vben Admin 的许可证、版权行、上游链接、在本仓库中的使用方式（依赖 / 派生代码）
    - 列出前后端直接依赖及其许可证；npm 部分以 `pnpm licenses list` 输出为来源、Go 部分以 `go.mod` 直接依赖为准（实现阶段写入并随依赖变更更新）
-   - 说明字体 OFL 许可文本位置
+   - 若未来引入 OFL 等特殊许可资源（如字体），说明其许可文本位置
 6. **`README.md`** 末尾设「致谢」段：点名感谢 GoFrame、Vue Vben Admin、Element Plus 等开源项目并附链接与许可证；同时给出 Clavis 自身的许可证
 7. **原创边界**：除 `web/` 中的 Vben 派生代码外，后端、业务前端代码、SQL、文档均为原创，不复制任何其他开源 admin 框架的源码、命名或文案（呼应 §1.1）
-8. **CI 合规检查**：`server`/`web` 任务之外加一个轻量 `license-check` 步骤，校验根 `LICENSE`、`web/LICENSE`、`THIRD_PARTY_NOTICES.md`、`web/README.md`、`packages/@core/base/design/src/fonts/OFL.txt` 均存在且非空，并校验 `web/LICENSE` 文本与上游一致
+8. **CI 合规检查**：`server`/`web` 任务之外加一个轻量 `license-check` 步骤，校验根 `LICENSE`、`web/LICENSE`、`THIRD_PARTY_NOTICES.md`、`web/README.md` 均存在且非空，并校验 `web/LICENSE` 文本与上游一致
 
 ### 9.3 分发注意
 
-- 打包 Docker 镜像或前端产物时，`web/LICENSE`、上游版权头、OFL 字体许可文本必须随产物保留（镜像内保留许可证目录或将声明随附）
+- 打包 Docker 镜像或前端产物时，`web/LICENSE` 与上游版权头必须随产物保留（镜像内保留许可证目录或将声明随附）；若引入 OFL 等字体资源，其许可文本同样随产物保留
 - 项目若未来引入非 MIT/Apache-2.0 类依赖（如 GPL/AGPL），需先评审再引入
 
 ## 10. 文档体系与同步规则

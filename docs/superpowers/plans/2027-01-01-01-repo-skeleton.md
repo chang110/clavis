@@ -146,7 +146,7 @@ cd /root/project/clavis && git add .gitignore .editorconfig LICENSE && git commi
 - [ ] **Step 1: 创建 `THIRD_PARTY_NOTICES.md`**
 
 内容要点（对应设计文档 §9.1）：
-- 表格列出：GoFrame v2（MIT，`Copyright (c) 2017 GoFrame Team https://goframe.org`，通过 `go.mod` 依赖引入，不复制源码）、Vue Vben Admin v5.7.0（MIT，`Copyright (c) 2024-present, Vben`，代码裁剪复制至 `web/`，许可证原文保留在 `web/LICENSE`）、Vben 内置 Noto 字体（SIL OFL 1.1，`Copyright 2022 The Noto Project Authors`，许可证文本在 `web/packages/@core/base/design/src/fonts/OFL.txt`）
+- 表格列出：GoFrame v2（MIT，`Copyright (c) 2017 GoFrame Team https://goframe.org`，通过 `go.mod` 依赖引入，不复制源码）、Vue Vben Admin v5.7.0（MIT，`Copyright (c) 2024-present, Vben`，代码裁剪复制至 `web/`，许可证原文保留在 `web/LICENSE`）。注：Vben v5.7.0 tag 未内置字体资源（其 `packages/@core/base/design/src/fonts/` 仅存在于上游 main 分支），故不含字体条目
 - 列出后续将引入的直接依赖占位分组（「Go 直接依赖」「npm 直接依赖」两节，写明：引入时更新本文件；当前阶段为空）
 - 末尾写明维护规则：依赖增删时更新本文件（同提交）
 
@@ -161,7 +161,6 @@ Clavis 使用或派生自以下第三方开源项目。各组件的版权与许�
 |---|---|---|---|
 | [GoFrame](https://github.com/gogf/gf) v2 | MIT | Copyright (c) 2017 GoFrame Team https://goframe.org | `server/go.mod` 依赖引入，不复制源码 |
 | [Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin) v5.7.0 | MIT | Copyright (c) 2024-present, Vben | 代码裁剪并修改后位于 `web/`，上游许可证原文保留在 `web/LICENSE` |
-| [Noto 字体](https://github.com/notofonts/arabic)（Vben 内置） | SIL OFL 1.1 | Copyright 2022 The Noto Project Authors | 随 `web/` 复制，许可证文本见 `web/packages/@core/base/design/src/fonts/OFL.txt` |
 
 ## Go 直接依赖
 
@@ -1077,7 +1076,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 4. `cors.allowOrigins` 收窄为实际前端域名
 5. Nginx 将 `/api` 反代到后端 `:8000`，其余路径回退到前端 `index.html`
 6. 首次部署执行 `db:init`（幂等），并修改默认管理员密码
-7. 保留 `web/LICENSE`、字体 `OFL.txt` 等许可证文件随产物分发
+7. 保留 `web/LICENSE` 等许可证文件随产物分发
 ````
 
 - [ ] **Step 10: 创建 `docs/roadmap.md`**
@@ -1475,6 +1474,6 @@ cd /root/project/clavis && git add .github/workflows/ci.yml && git commit -m "ci
 
 ## Self-Review 记录
 
-- **Spec 覆盖**：设计 §9（LICENSE、THIRD_PARTY_NOTICES、OFL/web LICENSE 的说明在阶段 4 随 web/ 引入补齐）、§10（文档体系 + CHANGELOG + PR 模板 + check-docs）、§12（AGENTS.md / CLAUDE.md / copilot-instructions + 文件头约定校验）、§7 阶段 1 全部覆盖。阶段 1 不引入 `web/`，故 CI 中 `web/LICENSE` 比对留到阶段 4 计划；`server`/`web` job 同样在后续阶段追加。
+- **Spec 覆盖**：设计 §9（LICENSE、THIRD_PARTY_NOTICES、web/LICENSE 的说明在阶段 4 随 web/ 引入补齐）、§10（文档体系 + CHANGELOG + PR 模板 + check-docs）、§12（AGENTS.md / CLAUDE.md / copilot-instructions + 文件头约定校验）、§7 阶段 1 全部覆盖。阶段 1 不引入 `web/`，故 CI 中 `web/LICENSE` 比对留到阶段 4 计划；`server`/`web` job 同样在后续阶段追加。
 - **占位符检查**：无 TBD/TODO；docs 骨架含真实内容；后续阶段的校对已明确标注在对应文档顶部。
 - **类型/名称一致性**：脚本中的路径与 `docs/*` 实际文件名、Makefile 目标名一致；权限码正则与 `docs/permissions.md` 完整码写法一致（规定不得使用 `a|b` 简写）。
