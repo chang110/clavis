@@ -101,9 +101,12 @@ clavis/
 ├── .github/
 │   ├── workflows/ci.yml
 │   ├── PULL_REQUEST_TEMPLATE.md
-│   └── ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml}
+│   ├── ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml}
+│   └── copilot-instructions.md              # Copilot 自动读取的 AI 协作说明（指向 AGENTS.md）
 ├── scripts/
-│   └── check-docs.mjs                       # 文档链接与权限码一致性校验（CI docs-check）
+│   └── check-docs.mjs                       # 文档链接、权限码一致性与文件头约定校验（CI docs-check）
+├── AGENTS.md                                # AI 协作总则：必读文档、硬性约定、命令、检查清单（§12）
+├── CLAUDE.md                                # 指向 AGENTS.md（Claude Code 自动读取）
 ├── CHANGELOG.md                             # Keep a Changelog，起始 0.1.0
 ├── CONTRIBUTING.md                          # 贡献指南（分支/提交/测试/PR 流程）
 ├── LICENSE
@@ -425,10 +428,10 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 | 阶段 | 代码内容 | 同步产出/更新的文档 | 完成标准 |
 |---|---|---|---|
-| 1 | 仓库骨架：Makefile、CI、deploy 模板 | `LICENSE`、`THIRD_PARTY_NOTICES.md`（初版）、`README.md`+`README.en.md`（骨架版）、`CONTRIBUTING.md`、`CHANGELOG.md`（Unreleased 段）、PR/Issue 模板、CI 合规与文档检查 | 目录齐全，CI 可跑，合规与文档检查通过 |
-| 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、SQL 种子（mysql+sqlite） | `docs/architecture.md`（后端分层/中间件/鉴权链路）、`docs/configuration.md`、`docs/database.md`、`docs/development.md`（环境/启动/db:init）、`CHANGELOG.md` | `go run main.go db:init` 成功且幂等，服务启动；文档中的命令实测可跑 |
-| 3 | server 业务：auth/user/role/menu/api/dict/example | `docs/extension.md`（新增 API/模块流程，用 example 模块作为实证范例）、`docs/backend.md`、`docs/permissions.md`（RBAC 模型与权限码清单）、`docs/database.md`/`configuration.md` 随实现校对、`CHANGELOG.md` | 冒烟脚本全绿 |
-| 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | `docs/frontend.md`、`web/README.md`、README 快速开始完善、`docs/permissions.md`（前端按钮权限码）、`CHANGELOG.md` | 登录进入后台，各页面可 CRUD |
+| 1 | 仓库骨架：Makefile、CI、deploy 模板 | `LICENSE`、`THIRD_PARTY_NOTICES.md`（初版）、`README.md`+`README.en.md`（骨架版）、`CONTRIBUTING.md`、`CHANGELOG.md`（Unreleased 段）、PR/Issue 模板、CI 合规与文档检查、**`AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`（AI 协作约定，§12）** | 目录齐全，CI 可跑，合规与文档检查通过 |
+| 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、DDL（mysql+sqlite）、Go 种子框架 | `docs/architecture.md`（后端分层/中间件/鉴权链路）、`docs/configuration.md`、`docs/database.md`、`docs/development.md`（环境/启动/db:init）、`CHANGELOG.md`；关键文件头约定注释（`router.go`、`seed.go`、`config.yaml`、两份 DDL、`consts/code.go`、`middleware/*`） | `go run main.go db:init` 成功且幂等，服务启动；文档中的命令实测可跑 |
+| 3 | server 业务：auth/user/role/menu/api/dict/example | `docs/extension.md`（新增 API/模块流程，用 example 模块作为实证范例）、`docs/backend.md`、`docs/permissions.md`（RBAC 模型与权限码清单）、`docs/database.md`/`configuration.md` 随实现校对、`CHANGELOG.md`；`seed_<module>.go`、`api/<module>/v1/*.go` 文件头约定 | 冒烟脚本全绿 |
+| 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | `docs/frontend.md`、`web/README.md`、README 快速开始完善、`docs/permissions.md`（前端按钮权限码）、`CHANGELOG.md`；前端关键文件头约定（`preferences.ts`、`router/access.ts`、`api/request.ts`、`api/system/*`、页面模板） | 登录进入后台，各页面可 CRUD |
 | 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
 | 6 | 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
 
@@ -446,6 +449,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 前端基线 | Vben Admin 5.7.0 裁剪为 `web-ele` | 保留上游内核，便于升级 |
 | 版权合规 | 保留上游 LICENSE 与版权声明、维护 `THIRD_PARTY_NOTICES.md`、CI 校验 | 遵循 MIT 与 OFL 的声明保留义务（§9） |
 | 文档同步 | 文档与代码同提交 + 阶段 Gate + CI 文档检查 | 开源项目交付质量的一部分，避免文档腐化（§10） |
+| AI 可读性 | `AGENTS.md` 权威入口 + 关键文件头「约定」注释 + CI 校验 | 让后来的 AI/开发者就地读到约定，按规范扩展（§12） |
 
 ## 9. 许可证与版权合规
 
@@ -502,6 +506,9 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 |---|---|---|
 | `README.md` / `README.en.md` | 简介、特性、技术栈、快速开始、目录结构、文档索引、贡献入口、致谢、许可证 | 启动方式、端口、环境要求、功能清单变化时 |
 | `CONTRIBUTING.md` | 开发环境、分支与提交规范、测试要求、PR 流程、文档要求 | 协作流程或规范变化时 |
+| `AGENTS.md` | AI 协作总则：必读文档路由、硬性约定、常用命令、检查清单（唯一权威，§12.2） | 约定、命令、目录、流程变化时 |
+| `CLAUDE.md` / `.github/copilot-instructions.md` | 对 `AGENTS.md` 的精简引用（给 Claude Code / Copilot 自动读取） | 与 `AGENTS.md` 同步更新 |
+| 关键文件头约定注释（§12.3 清单） | 文档、表结构、权限码、上游文件约定 | 文件职责/约定/相关文档变化时（与代码同提交） |
 | `docs/architecture.md` | 模块划分、后端分层、中间件链、鉴权流程、请求生命周期 | 分层 / 中间件 / 鉴权逻辑变化时 |
 | `docs/extension.md` | 扩展指南：新增 API / 新增模块 / 新增页面 / 新增权限码与菜单 / 新增配置项 / 新增错误码 / 新增中间件的完整步骤与 Checklist（§11） | 扩展点、注册处、命令、约定变化时 |
 | `docs/backend.md` | 后端分层约定、`gf` 生成命令、model/service/dao 约定 | 目录约定、生成命令变化时 |
@@ -538,9 +545,10 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 ### 10.5 文档校验（CI）
 
 - `docs-check` 任务：运行 `scripts/check-docs.mjs`，校验以下内容的 Markdown 相对链接有效性、必需文档存在且非空：
-  - `README.md`、`README.en.md`、`CONTRIBUTING.md`、`CHANGELOG.md`
+  - `README.md`、`README.en.md`、`CONTRIBUTING.md`、`CHANGELOG.md`、`AGENTS.md`、`CLAUDE.md`、`.github/copilot-instructions.md`
   - `docs/*.md`
-- 检查 `docs/permissions.md` 中的权限码与 `server/manifest/sql/*.sql` 种子中的权限码一致（同一脚本中的简单集合比对）
+- 检查 `docs/permissions.md` 中的权限码与模块 seed（`server/internal/bootstrap/seed/*.go` 中的 `permission` 字面量）一致（同一脚本中的简单集合比对）
+- 检查 §12.3 清单中的关键文件头部前 40 行含「约定」标记（§12.5）
 - 文档检查失败即阻断合并
 
 ## 11. 扩展规范（Extending Clavis）
@@ -640,6 +648,7 @@ func registerRoutes(s *ghttp.Server) {
 - [ ] DDL 两份（mysql + sqlite）同步修改且可重复执行
 - [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
 - [ ] 新增逻辑有测试；冒烟脚本仍全绿
+- [ ] 新增/修改的关键文件已写/更新文件头「约定」注释（§12.3、§12.5）
 - [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新
 
 ### 11.6 单一事实来源（Single Source of Truth）
@@ -659,3 +668,124 @@ func registerRoutes(s *ghttp.Server) {
 - 启动时 API 同步：路由表是唯一事实来源，`cl_api` 不会随代码演进而漂移
 - 种子用 Go 而非 SQL：跨 MySQL/SQLite 一致、可哈希密码、可幂等判断；按模块拆文件避免改核心脚本
 - 前端 `import.meta.glob` 自动收集页面 + 后端下发菜单：加页面只放文件 + 配菜单，无需改路由代码
+
+## 12. 文件头约定注释与 AI 协作规范
+
+### 12.1 目的与三层落点
+
+让后来的开发者（尤其是 AI 编码助手）在**不读完整文档**的情况下，读到相关文件就能知道：这个文件是做什么的、改动这里要守哪些约定、约定原文在哪、什么不能动。
+
+信息分布在三层，任一层都能把读者引向正确的流程：
+
+1. **入口层**：`AGENTS.md`（权威）+ `.github/copilot-instructions.md`（Copilot 自动读取）+ `CLAUDE.md`（Claude Code 自动读取）
+2. **流程层**：`docs/extension.md` 等文档（详细步骤与清单）
+3. **就近层**：关键文件头部的「约定」注释块（离代码最近，改代码时一定看得到）
+
+### 12.2 AI 协作入口文件
+
+| 文件 | 面向 | 内容 |
+|---|---|---|
+| `AGENTS.md` | 通用 AI 编码助手（Codex、Copilot CLI 等） | 项目速览、按任务路由的必读文档表、硬性约定（不得违反）、常用命令、提交前检查清单 |
+| `.github/copilot-instructions.md` | GitHub Copilot | 精简版：重申硬性约定 + 指向 `AGENTS.md` / `docs/extension.md` |
+| `CLAUDE.md` | Claude Code | 指向 `AGENTS.md` 与 `docs/extension.md` |
+
+规则：
+- `AGENTS.md` 是唯一权威；另外两个只做精简引用，**冲突时以 `AGENTS.md` 为准**；三者随约定变化同步更新（§10.2）
+- `AGENTS.md` 必须包含以下章节（模板）：
+  ```markdown
+  # Clavis — AI 协作说明
+  ## 项目速览（技术栈、目录地图、关键事实：后端 :8000 / 前端 :5777 / 接口前缀 /api/v1）
+  ## 动手前必读（看任务 → 读哪份文档）
+  | 任务 | 先读 |
+  |---|---|
+  | 新增 API / 模块 / 页面 / 权限码 / 配置 / 错误码 | docs/extension.md（照清单做） |
+  | 改表结构 | docs/database.md + 两份 DDL + gf gen dao |
+  | 改配置 | docs/configuration.md |
+  | 改前端页面/菜单 | docs/frontend.md |
+  | 提 PR / 提交 | CONTRIBUTING.md |
+  ## 硬性约定（不得违反）
+  1. 原创，无第三方 admin 框架痕迹；命名体系 cl_ / module:resource:action / clavis_refresh_token
+  2. 文档随代码同提交；CHANGELOG.md 的 Unreleased 段同步更新
+  3. 上游 Vben 文件最小改动：保留 LICENSE 与版权注释；packages/、internal/ 非必要不改
+  4. 路由与中间件只在 internal/cmd/router.go 注册；菜单与权限码只写在 seed_<module>.go 或走后台菜单管理
+  5. dao/entity/do/service 与 gf gen ctrl 骨架不手改，用 gf gen 重新生成
+  6. 权限码格式 scope:resource:action；新增后同步 docs/permissions.md（CI 校验）
+  7. SQL 走 GoFrame ORM；DDL 两份方言同步、幂等；种子用 Go 实现且幂等
+  8. 新增/修改关键文件时同步文件头约定注释（见 §12.3）
+  ## 常用命令（与 Makefile / package.json 一致，实测可用）
+  ## 提交前检查清单（go test ./... / pnpm check:type / pnpm build:ele / node scripts/check-docs.mjs / 文档 / CHANGELOG）
+  ```
+
+### 12.3 文件头约定注释规范
+
+**必须写文件头的文件与要点**：
+
+| 文件 | 文件头必须写明的约定要点 |
+|---|---|
+| `server/internal/cmd/router.go` | 全站唯一路由/中间件注册处；新增模块在此 `group.Bind` 追加一行；已有模块加接口无需改这里；白名单在 `middleware/auth.go`；改 `/api/v1` 前缀的连带影响（cl_api、前端 env、Cookie Path） |
+| `server/internal/cmd/cmd.go` | 子命令清单；改动同步 `docs/development.md` |
+| `server/internal/bootstrap/seed/seed.go` | `All` 有序清单的登记规则；seed 必须幂等；新增模块在此登记 |
+| `server/internal/bootstrap/seed/seed_<module>.go` | 本模块菜单/按钮权限/字典的初始值；唯一键判重、禁依赖固定自增 ID（用 name/code 查父节点）；component 必须对应 `web/apps/web-ele/src/views` 下页面；按钮节点必须带 `permission` |
+| `server/api/<module>/v1/*.go` | `g.Meta` 的 path 不写 `/api/v1` 前缀；入参必须带 `v:` 校验；返回结构对齐统一响应；权限码与菜单节点对应关系 |
+| `server/internal/controller/<module>/*.go` | 只做参数转发，不写业务；业务在 `internal/logic/<module>`；骨架由 `gf gen ctrl` 维护 |
+| `server/internal/logic/<module>/*.go` | 业务实现所在；新增/修改方法后执行 `gf gen service` 更新接口；返回错误用 `consts/code.go` 中的错误码 |
+| `server/internal/middleware/*.go` | 用途、挂载位置（在 router.go 的分组）；免登录白名单维护规则 |
+| `server/internal/consts/code.go` | 错误码分段规则与 HTTP 状态映射；新增错误码同步 `docs/architecture.md` |
+| `server/manifest/config/config.yaml` | 每个配置项行内注释；改后同步 `docs/configuration.md` 与 `.env.example` |
+| `server/manifest/sql/{mysql,sqlite}.sql` | 只放 DDL；两份必须同步修改；语句幂等；种子在 `internal/bootstrap/seed`（不要在此写 INSERT 种子） |
+| `server/hack/config.yaml` | 仅开发期 `gf gen` 配置；连接信息示例，不写真实密钥 |
+| `server/internal/dao`、`model/entity`、`model/do`、`service/*.go` | 生成文件：保留 `Code generated ... DO NOT EDIT` 标记与说明「改表/改 logic 后重新生成，不手改」 |
+| `web/apps/web-ele/src/preferences.ts` | `accessMode: 'backend'`、`enableRefreshToken: true`、`defaultHomePath` 不得回退；覆盖项必须注明用途 |
+| `web/apps/web-ele/src/router/access.ts` | 后端菜单驱动；禁止在此写死业务路由；新增页面只需放 views 并配菜单 |
+| `web/apps/web-ele/src/api/request.ts` | 响应体 `{code, message, data}`、成功码 0、401 触发刷新、错误提示取 `message` 的约定；改动会同时影响后端与拦截器 |
+| `web/apps/web-ele/src/api/core/*.ts` | 与后端 `/api/v1` 认证接口的一一对应关系（login/refresh/logout/codes、user/info、menu/all）；`refreshTokenApi` 返回纯字符串 |
+| `web/apps/web-ele/src/views/<module>/<page>/index.vue` | 页面模板头：`component` 路径约定（`/<module>/<page>/index`）、对应 API 文件、按钮权限码用法 `v-access:code` |
+| `web/apps/web-ele/.env.*` | `VITE_GLOB_API_URL=/api/v1` 与代理约定；改动同步 `docs/configuration.md` |
+| `scripts/check-docs.mjs`、`.github/workflows/ci.yml` | 检查项清单；改规则同步 `docs/development.md` 与 PR 模板 |
+
+**Go 文件头模板**（包文档注释下方紧跟约定块）：
+
+```go
+// Package cmd 提供进程入口与 HTTP 服务装配。
+//
+// 约定（详见 docs/extension.md）：
+//   - 本文件是全站唯一的路由与中间件注册处。
+//   - 新增模块：在 group.Bind(...) 中追加 xxx.NewV1()；已有模块加接口不须改这里。
+//   - 免登录白名单维护在 internal/middleware/auth.go。
+//   - 修改路由前缀 /api/v1 需同步：cl_api 数据、前端 VITE_GLOB_API_URL、refresh Cookie Path。
+package cmd
+```
+
+**前端文件头模板**（TS / Vue）：
+
+```ts
+/**
+ * 动态路由生成（后端菜单驱动）。
+ *
+ * 约定（详见 docs/extension.md）：
+ * - accessMode 必须为 'backend'（src/preferences.ts）。
+ * - 新增页面：放到 src/views/<module>/<page>/index.vue，并在菜单管理配置
+ *   component: '/<module>/<page>/index'；禁止在本文件写死业务路由。
+ */
+```
+
+**注释内容四要素**（按文件裁剪，不可缺「职责」与「相关文档」）：
+
+1. 职责：本文件做什么
+2. 该改哪里 / 怎么改（正向指引）
+3. 禁止事项（`不要…` / `DO NOT`）
+4. 相关文档相对路径：`docs/extension.md`、`docs/architecture.md` 等
+
+写法要求：中文、短句、与实现一致；**注释与实现不符视为 bug，需与代码同提交修正**。
+
+### 12.4 生成文件与上游文件的区别对待
+
+- GoFrame 生成文件（`dao`、`entity`、`do`、`service`、`gf gen ctrl` 骨架）：保留工具生成头，并额外加一行中文说明「由 `gf gen ...` 生成，不要手改；改动来源：表结构 / logic / api」
+- Vben 上游文件：**只做必要改动**，保留原有版权注释与 `@vben` 署名；新增的业务文件用项目自己的注释，不冒用上游署名
+
+### 12.5 CI 校验（`scripts/check-docs.mjs` 扩展）
+
+- 必需文件存在且非空：`AGENTS.md`、`CLAUDE.md`、`.github/copilot-instructions.md`、`docs/extension.md`
+- §12.3 清单中的关键文件，头部前 40 行必须出现「约定」字样（或 `CONVENTION` 标记）
+- `AGENTS.md` 不得与 `docs/extension.md` 的硬性约定互相矛盾（人工评审项，写入 PR checklist）
+- 校验失败阻断合并
