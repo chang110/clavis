@@ -50,7 +50,10 @@ clavis/
 │   │   ├── system/v1/                       # 用户/角色/菜单/API/字典 入出参
 │   │   └── example/v1/                      # 示例文章入出参
 │   ├── internal/
+│   │   ├── bootstrap/
+│   │   │   └── seed/                        # 模块化种子数据（Go 实现，按模块一个文件）
 │   │   ├── cmd/                             # 主命令（HTTP 服务） + db:init 子命令
+│   │   │   └── router.go                    # 唯一的全站路由/中间件/模块注册处
 │   │   ├── consts/                          # 常量、错误码
 │   │   ├── controller/
 │   │   │   ├── auth/
@@ -67,7 +70,7 @@ clavis/
 │   │   └── pkg/                             # jwt、password、menu 树构建、分页等工具
 │   ├── manifest/
 │   │   ├── config/config.yaml
-│   │   └── sql/{mysql,sqlite}.sql           # 建表 + 种子数据（幂等）
+│   │   └── sql/{mysql,sqlite}.sql           # 仅建表 DDL（幂等）；种子数据在 internal/bootstrap/seed
 │   ├── hack/config.yaml                     # gf gen dao/service 配置
 │   ├── main.go
 │   ├── go.mod
@@ -86,7 +89,8 @@ clavis/
 │   ├── superpowers/specs/2027-01-01-clavis-design.md   # 本设计文档
 │   ├── superpowers/plans/                   # 实现计划
 │   ├── architecture.md                      # 总体架构与请求/鉴权链路
-│   ├── backend.md                           # 后端开发指南（新增模块步骤、分层约定）
+│   ├── extension.md                         # 扩展指南：新增 API / 模块 / 页面 / 权限码 / 配置 / 错误码（§11）
+│   ├── backend.md                           # 后端开发指南（分层约定、代码生成命令）
 │   ├── frontend.md                          # 前端开发指南（新增页面/菜单步骤、Vben 约定）
 │   ├── configuration.md                     # 配置项与环境变量说明
 │   ├── database.md                          # 数据表结构与关系
@@ -125,8 +129,8 @@ clavis/
 ### 4.1 启动与配置
 
 - 入口：`main.go` → `internal/cmd`（`gcmd`），两个子命令：
-  - 默认 `main`：启动 HTTP 服务
-  - `db:init`：按当前数据库驱动的配置，执行 `manifest/sql/<driver>.sql` 建表并写入种子数据；可重复执行（`CREATE TABLE IF NOT EXISTS` + 种子按唯一键存在性跳过）
+  - 默认 `main`：启动 HTTP 服务；启动时按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7）
+  - `db:init`：按当前数据库驱动的配置执行 `manifest/sql/<driver>.sql` 建表，再依次执行 `internal/bootstrap/seed` 中的模块种子（幂等，可重复执行）；任一步失败则回滚/报错退出
 - 配置 `manifest/config/config.yaml`：
 
 ```yaml
@@ -151,6 +155,8 @@ redis:            # 可选；未配置 value 时使用本地 gcache
   address: ""
 cors:
   allowOrigins: "*"
+app:
+  syncApiOnStart: true   # 启动时自动补齐 cl_api 中缺失的路由记录（幂等、只增不删）
 ```
 
 - 本地开箱用 SQLite：`database.default.link: "sqlite::@file(./clavis.db)"`，驱动包 `github.com/gogf/gf/contrib/drivers/sqlite/v2`
@@ -199,7 +205,7 @@ cors:
 
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
 - 内置角色 `super_admin`：绕过所有权限判定，不可删除、不可修改 code、不可移除内置管理员账号的绑定
-- 权限中间件：按 `(HTTP method, 路由 path)` 匹配 `cl_api` 记录；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
+- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自 `r.GetCurrentRoute().Route`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
 - 公开接口（无需登录）：`/auth/login`、`/auth/refresh`、`/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
 - 前端按钮级控制：`v-access:code="'system:user:create'"`
@@ -252,7 +258,7 @@ cors:
 | POST | `/system/apis` | 新增 |
 | PUT | `/system/apis/{id}` | 更新 |
 | DELETE | `/system/apis/{id}` | 删除 |
-| POST | `/system/apis/sync` | 从已注册路由同步缺失的 API 记录 |
+| POST | `/system/apis/sync` | 手动触发：从已注册路由同步缺失的 API 记录（启动时由 `app.syncApiOnStart` 自动执行同逻辑） |
 | GET | `/system/dict-types` | 字典类型分页列表 |
 | POST/PUT/DELETE | `/system/dict-types[/{id}]` | 字典类型增改删 |
 | GET | `/system/dict-data` | 字典数据分页列表（`typeCode, keyword`） |
@@ -317,9 +323,13 @@ cors:
 | `cl_dict_data` | `id`, `type_code`, `label`, `value`, `sort`, `status`, `remark`, `created_at`, `updated_at`（uk: type_code+value） |
 | `cl_example_article` | `id`, `title`, `category`, `status`, `author`, `content`, `created_at`, `updated_at`, `deleted_at` |
 
-MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`manifest/sql/sqlite.sql`（含建表与种子，幂等）。
+MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifest/sql/sqlite.sql`（**只含 DDL**，`CREATE TABLE IF NOT EXISTS`，幂等）。种子数据不用 SQL 文件，见 §4.8 与 §11.7。
 
 ### 4.8 种子数据
+
+**实现方式**：种子用 Go 代码写在 `internal/bootstrap/seed/`，**每个模块一个文件**（如 `seed_system.go`、`seed_example.go`、`seed_core.go`），导出 `func Seed(ctx context.Context) error`，在 `internal/bootstrap/seed/seed.go` 的有序清单 `All` 中登记；由 `db:init` 按序执行。全部幂等：按唯一键（`code`、`name`、`method+path`、`username`）判断记录是否已存在，存在则跳过。新增模块只需在自己的 seed 文件里定义菜单/按钮权限/字典，并在 `All` 中登记（见 §11.7）。
+
+**内容**：
 
 - 用户：`admin / 123456`（昵称「超级管理员」，绑定 `super_admin`）
 - 角色：`super_admin`（超级管理员，内置）、`admin`（管理员）、`user`（普通用户）
@@ -327,7 +337,7 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
   - 首页：目录 `Dashboard`（`/dashboard`，redirect `/dashboard/index`）→ 概览 `DashboardHome`（path `index`，component `/dashboard/index`，affix，页面文件 `views/dashboard/index.vue`）
   - 系统管理 `/system` → 用户管理 `/system/user/index`、角色管理 `/system/role/index`、菜单管理 `/system/menu/index`、接口管理 `/system/api/index`、字典管理 `/system/dict/index`（每个页面下挂对应按钮权限节点，含 permission）
   - 示例管理 `/example` → 文章管理 `/example/article/index`
-- API：与 §4.5 注册路由对齐的全量 `cl_api` 记录（由 `db:init` 种子提供，也可用 `sync` 补齐）
+- API：不必手工在 seed 中列全量——服务启动时 `syncApiOnStart` 会按已注册路由自动补齐 `cl_api` 记录（按 `(method, path)` 唯一键）；`db:init` 之后首次启动即完成同步，也可调用 `POST /system/apis/sync` 手动补齐
 - 字典：`article_category`（技术/产品/随笔）、`common_status`（启用/禁用）
 - 示例文章：3 条数据
 
@@ -417,7 +427,7 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 |---|---|---|---|
 | 1 | 仓库骨架：Makefile、CI、deploy 模板 | `LICENSE`、`THIRD_PARTY_NOTICES.md`（初版）、`README.md`+`README.en.md`（骨架版）、`CONTRIBUTING.md`、`CHANGELOG.md`（Unreleased 段）、PR/Issue 模板、CI 合规与文档检查 | 目录齐全，CI 可跑，合规与文档检查通过 |
 | 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、SQL 种子（mysql+sqlite） | `docs/architecture.md`（后端分层/中间件/鉴权链路）、`docs/configuration.md`、`docs/database.md`、`docs/development.md`（环境/启动/db:init）、`CHANGELOG.md` | `go run main.go db:init` 成功且幂等，服务启动；文档中的命令实测可跑 |
-| 3 | server 业务：auth/user/role/menu/api/dict/example | `docs/backend.md`（新增模块步骤）、`docs/permissions.md`（RBAC 模型与权限码清单）、`docs/database.md`/`configuration.md` 随实现校对、`CHANGELOG.md` | 冒烟脚本全绿 |
+| 3 | server 业务：auth/user/role/menu/api/dict/example | `docs/extension.md`（新增 API/模块流程，用 example 模块作为实证范例）、`docs/backend.md`、`docs/permissions.md`（RBAC 模型与权限码清单）、`docs/database.md`/`configuration.md` 随实现校对、`CHANGELOG.md` | 冒烟脚本全绿 |
 | 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | `docs/frontend.md`、`web/README.md`、README 快速开始完善、`docs/permissions.md`（前端按钮权限码）、`CHANGELOG.md` | 登录进入后台，各页面可 CRUD |
 | 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
 | 6 | 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
@@ -493,7 +503,8 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 | `README.md` / `README.en.md` | 简介、特性、技术栈、快速开始、目录结构、文档索引、贡献入口、致谢、许可证 | 启动方式、端口、环境要求、功能清单变化时 |
 | `CONTRIBUTING.md` | 开发环境、分支与提交规范、测试要求、PR 流程、文档要求 | 协作流程或规范变化时 |
 | `docs/architecture.md` | 模块划分、后端分层、中间件链、鉴权流程、请求生命周期 | 分层 / 中间件 / 鉴权逻辑变化时 |
-| `docs/backend.md` | 后端约定 + 新增模块步骤（api→controller→service→logic→dao→种子→API 同步） | 目录约定、生成命令变化，或新增模块时 |
+| `docs/extension.md` | 扩展指南：新增 API / 新增模块 / 新增页面 / 新增权限码与菜单 / 新增配置项 / 新增错误码 / 新增中间件的完整步骤与 Checklist（§11） | 扩展点、注册处、命令、约定变化时 |
+| `docs/backend.md` | 后端分层约定、`gf` 生成命令、model/service/dao 约定 | 目录约定、生成命令变化时 |
 | `docs/frontend.md` | Vben 裁剪说明、目录约定、新增页面 / 菜单 / 权限码步骤、请求与错误提示约定 | 前端约定、目录、Vben 基线变化时 |
 | `docs/configuration.md` | `config.yaml` 字段、环境变量、MySQL/SQLite、Redis、JWT、CORS | 配置项增删改时 |
 | `docs/database.md` | 表结构、字段说明、Mermaid 关系图 | 表 / 字段变更时 |
@@ -531,3 +542,120 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
   - `docs/*.md`
 - 检查 `docs/permissions.md` 中的权限码与 `server/manifest/sql/*.sql` 种子中的权限码一致（同一脚本中的简单集合比对）
 - 文档检查失败即阻断合并
+
+## 11. 扩展规范（Extending Clavis）
+
+Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为原则：新增能力时，代码放到约定目录、在唯一登记处登记，其余链路（路由、权限、菜单、API 记录）由框架自动贯通。
+
+### 11.1 扩展点地图
+
+| 我想做… | 新增/修改位置 | 需要登记/配置 | 必须同步的文档 |
+|---|---|---|---|
+| 已有模块新增一个接口 | `server/api/<module>/v1/*.go`、`internal/controller/<module>/`、`internal/logic/<module>/` | 路由由 `group.Bind` 自动注册（**不改 router.go**）；如需新权限码 → 改 `seed_<module>.go` | `docs/permissions.md`（若新增权限码）、`CHANGELOG.md` |
+| 新增后端模块 | 见 §11.3 步骤 1–10 | `internal/cmd/router.go` 的 `group.Bind(...)` 加一行；`internal/bootstrap/seed/seed.go` 的 `All` 加一行 | `docs/database.md`、`docs/permissions.md`、`README.md` 功能清单、`CHANGELOG.md` |
+| 新增数据表 | `server/manifest/sql/{mysql,sqlite}.sql`（两份都改） | `gf gen dao` 重新生成 `dao/entity/do` | `docs/database.md` |
+| 新增前端页面 | `web/apps/web-ele/src/views/<module>/<page>/index.vue` | 后台「菜单管理」配置 `component: /<module>/<page>/index`，或在模块 seed 中声明菜单 | `docs/frontend.md`（仅当约定变化时） |
+| 新增前端 API 调用 | `web/apps/web-ele/src/api/<module>/<entity>.ts` | — | — |
+| 新增权限码 | 模块 seed 中 `cl_menu` 按钮节点的 `permission` | 角色管理里绑定给角色 | `docs/permissions.md`（CI 校验与 seed 一致） |
+| 新增配置项 | `server/manifest/config/config.yaml` + 读取处（`internal/consts` 或 `set`） | 需要环境变量覆盖时补 `.env.example` | `docs/configuration.md` |
+| 新增错误码 | `server/internal/consts/code.go` | — | `docs/architecture.md`（错误码表） |
+| 新增中间件 | `server/internal/middleware/` | `internal/cmd/router.go` 挂到对应分组 | `docs/architecture.md`（中间件链） |
+| 新增字典 | 模块 seed 中写 `cl_dict_type`/`cl_dict_data` | — | —（数据变更无需改文档） |
+| 只加菜单/页面配置（不改代码） | 后台「系统管理 → 菜单管理」 | — | — |
+
+### 11.2 新增一个 API 的流程（已有模块，不改路由）
+
+示例：给用户模块加「批量禁用」`POST /api/v1/system/users/batch-disable`。
+
+1. **定义接口**（`server/api/system/v1/user.go`）：新增 Req/Res，`g.Meta` 写相对路径、方法、分组、摘要（分组 `/api/v1` 在 router 中统一加，`path` 不写 `/api/v1` 前缀）
+   ```go
+   type UserBatchDisableReq struct {
+       g.Meta `path:"/system/users/batch-disable" method:"post" tags:"系统管理" summary:"批量禁用用户"`
+       Ids []int64 `json:"ids" v:"required#请选择用户"`
+   }
+   type UserBatchDisableRes struct{}
+   ```
+2. **生成/更新控制器**：`gcd server && gf gen ctrl`，在 `internal/controller/system/` 的实现方法里转发到 service
+   ```go
+   func (c *ControllerV1) UserBatchDisable(ctx context.Context, req *v1.UserBatchDisableReq) (res *v1.UserBatchDisableRes, err error) {
+       return nil, service.User().BatchDisable(ctx, req.Ids)
+   }
+   ```
+3. **业务实现**（`internal/logic/system/user/`）：在对应 logic 文件新增方法，`gf gen service` 更新 `internal/service` 接口
+4. **权限码**：优先复用已有权限码（如 `system:user:update`）；确需新权限码时，在 `internal/bootstrap/seed/seed_system.go` 的「用户管理」按钮节点下增加节点与 `permission`
+5. **API 记录**：无需手工处理——启动时 `app.syncApiOnStart` 自动补齐，或调 `POST /api/v1/system/apis/sync`
+6. **授权**：后台「角色管理 → 分配 API / 菜单」给目标角色勾选
+7. **测试**：在对应模块测试文件补正常与异常用例（权限、校验）
+8. **文档**：新增权限码 → 更新 `docs/permissions.md`；新增错误码 → 更新 `docs/architecture.md`；`CHANGELOG.md` 的 `Unreleased` 段记录
+
+### 11.3 新增一个后端模块的流程（以 `example` 模块为范本）
+
+以新增 `article` 模块（表 `cl_xxx`）为例：
+
+1. **建表 DDL**：同时修改 `server/manifest/sql/mysql.sql` 与 `server/manifest/sql/sqlite.sql`（`CREATE TABLE IF NOT EXISTS`，字段命名 `snake_case`，含 `created_at`、`updated_at`，需要软删除加 `deleted_at`）
+2. **生成数据层**：`cd server && gf gen dao`（读 `hack/config.yaml` 的数据库连接）→ 产出 `internal/dao/cl_xxx.go`、`internal/model/entity/cl_xxx.go`、`internal/model/do/cl_xxx.go`
+3. **接口定义**：`server/api/<module>/v1/<entity>.go`（一个资源一个文件，Req/Res 按 §4.5 风格）
+4. **控制器**：`gf gen ctrl` 生成骨架后，在 `internal/controller/<module>/` 实现方法；模块对外暴露 `NewV1()`
+5. **业务逻辑**：`internal/logic/<module>/<entity>.go`，实现 `Service`；运行 `gf gen service` 生成/更新 `internal/service` 接口
+6. **路由登记（唯一手工登记点）**：`internal/cmd/router.go` 的 `group.Bind(...)` 列表中加入 `xxx.NewV1()`
+7. **模块种子**：新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed(ctx)`，写入菜单树（目录/菜单/按钮 + `permission`）、词典等；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单中登记
+8. **测试**：`internal/logic/<module>/*_test.go` + 集成测试用例（权限与 CRUD）
+9. **前端**（如需界面）：`views/<module>/<entity>/index.vue` + `api/<module>/<entity>.ts`；菜单由 seed 或后台菜单管理提供，`component` 填 `/<module>/<entity>/index`
+10. **文档**：`docs/database.md`、`docs/permissions.md`、`README.md` 功能清单、`CHANGELOG.md`；扩展流程本身有变化时更新 `docs/extension.md`
+
+**`internal/cmd/router.go` 结构（全站唯一的路由/中间件注册处）**：
+
+```go
+func registerRoutes(s *ghttp.Server) {
+    s.Group("/api/v1", func(group *ghttp.RouterGroup) {
+        group.Middleware(middleware.CORS, middleware.Response, middleware.Auth, middleware.Permission)
+        group.Bind(
+            auth.NewV1(),    // /auth/codes、/user/info、/menu/all（公开路径由 Auth 白名单放行）
+            system.NewV1(),  // /system/**
+            example.NewV1(), // /example/**
+            // 新增模块：在此加一行
+        )
+    })
+}
+```
+
+- 免登录白名单（`/auth/login`、`/auth/refresh`）维护在 `internal/middleware/auth.go`
+- 权限中间件按**路由模板**匹配（`r.GetCurrentRoute().Route`，如 `/api/v1/system/users/{id}`），与 `cl_api.path` 中存储的模板一致
+
+### 11.4 新增前端页面的流程
+
+1. 页面文件：`web/apps/web-ele/src/views/<module>/<page>/index.vue`
+2. API 文件：`web/apps/web-ele/src/api/<module>/<page>.ts`（类型用 `namespace` 声明）
+3. 菜单：二选一——后台「系统管理 → 菜单管理」新增（类型 `menu`，`component` = `/<module>/<page>/index`，`name` 全局唯一），或在模块 seed 中声明（新环境初始化需要）
+4. 按钮权限：页面内 `v-access:code="'<module>:<page>:create'"`；权限码必须已在菜单/按钮节点中定义
+5. **无需改前端路由**：`router/access.ts` 通过 `import.meta.glob('../views/**/*.vue')` 自动收录页面，路由由后端 `/menu/all` 下发
+6. 菜单 path 与 component 约定：一级目录 `path: /<module>`，页面 `path: <page>`，`component: /<module>/<page>/index`
+
+### 11.5 扩展自检清单（扩展类 PR 必须逐项确认）
+
+- [ ] 接口/模块四件套齐全：`api`、`controller`、`logic`、`service`（数据表另有 `dao`/`entity`/`do`）
+- [ ] 新模块已在 `internal/cmd/router.go` 的 `group.Bind(...)` 登记；新 API 无需改 router（`Bind` 自动注册）
+- [ ] 菜单/按钮权限已在 `seed_<module>.go` 定义；新 seed 文件已在 `seed.go` 的 `All` 登记
+- [ ] `cl_api` 可通过启动同步 / `POST /system/apis/sync` 自动补齐（不手工维护 API 种子）
+- [ ] DDL 两份（mysql + sqlite）同步修改且可重复执行
+- [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
+- [ ] 新增逻辑有测试；冒烟脚本仍全绿
+- [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新
+
+### 11.6 单一事实来源（Single Source of Truth）
+
+| 信息 | 唯一来源 | 派生/自动同步 |
+|---|---|---|
+| 路由与中间件 | `internal/cmd/router.go` | API 记录由路由表自动同步到 `cl_api` |
+| 菜单与权限码初始值 | `internal/bootstrap/seed/seed_<module>.go` | `db:init` 写入数据库；`/auth/codes` 按角色实时计算 |
+| 表结构 | `manifest/sql/{mysql,sqlite}.sql` | `gf gen dao` 生成 `dao/entity/do` |
+| 权限码文档 | `docs/permissions.md` | CI 校验与 seed 一致 |
+| 配置项 | `manifest/config/config.yaml` | 文档 `docs/configuration.md` 与 `.env.example` |
+| 接口文档 | 代码中的 `g.Meta` 注解 | GoFrame 自动生成 `/api.json`、`/swagger` |
+
+### 11.7 为什么这样设计
+
+- `group.Bind` 依 `g.Meta` 自动注册路由：新增接口不改路由表，避免"写了接口忘记注册"
+- 启动时 API 同步：路由表是唯一事实来源，`cl_api` 不会随代码演进而漂移
+- 种子用 Go 而非 SQL：跨 MySQL/SQLite 一致、可哈希密码、可幂等判断；按模块拆文件避免改核心脚本
+- 前端 `import.meta.glob` 自动收集页面 + 后端下发菜单：加页面只放文件 + 配菜单，无需改路由代码
