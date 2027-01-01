@@ -1,0 +1,72 @@
+package config
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcfg"
+)
+
+const testConfig = `
+jwt:
+  secret: "test-secret"
+  accessExpire: "30m"
+  refreshExpire: "168h"
+  cookieName: "clavis_refresh_token"
+  cookieSecure: false
+redis:
+  address: ""
+cors:
+  allowOrigins: "*"
+app:
+  syncApiOnStart: true
+`
+
+func setConfigContent(t *testing.T, content string) {
+	t.Helper()
+	adapter, ok := g.Cfg().GetAdapter().(*gcfg.AdapterFile)
+	if !ok {
+		t.Fatalf("unexpected config adapter type %T", g.Cfg().GetAdapter())
+	}
+	// 注：GoFrame v2.10 的 AdapterFile.SetContent 不返回 error；按语句调用可兼容不同版本签名。
+	adapter.SetContent(content)
+}
+
+func TestLoad(t *testing.T) {
+	setConfigContent(t, testConfig)
+	cfg, err := Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.JWT.Secret != "test-secret" || cfg.JWT.CookieName != "clavis_refresh_token" {
+		t.Fatalf("unexpected jwt config: %+v", cfg.JWT)
+	}
+	if cfg.CORS.AllowOrigins != "*" || !cfg.App.SyncApiOnStart {
+		t.Fatalf("unexpected cors/app config: %+v %+v", cfg.CORS, cfg.App)
+	}
+	access, err := cfg.JWT.AccessExpireDuration()
+	if err != nil || access != 30*time.Minute {
+		t.Fatalf("access expire = %v, err = %v", access, err)
+	}
+	refresh, err := cfg.JWT.RefreshExpireDuration()
+	if err != nil || refresh != 168*time.Hour {
+		t.Fatalf("refresh expire = %v, err = %v", refresh, err)
+	}
+}
+
+func TestLoadRejectsInvalidDuration(t *testing.T) {
+	setConfigContent(t, strings.Replace(testConfig, `"30m"`, `"bad"`, 1))
+	if _, err := Load(context.Background()); err == nil {
+		t.Fatal("Load() want error for invalid duration, got nil")
+	}
+}
+
+func TestLoadRejectsEmptySecret(t *testing.T) {
+	setConfigContent(t, strings.Replace(testConfig, `"test-secret"`, `""`, 1))
+	if _, err := Load(context.Background()); err == nil {
+		t.Fatal("Load() want error for empty secret, got nil")
+	}
+}

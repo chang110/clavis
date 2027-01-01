@@ -1,0 +1,27 @@
+# 约定（详见 docs/configuration.md）：
+# - 本文件是后端配置的唯一来源；每个配置项必须有行内注释，改后同步 docs/configuration.md 与 server/.env.example。
+# - 环境变量可用 GF_ 前缀覆盖（如 GF_SERVER_ADDRESS、GF_DATABASE_DEFAULT_LINK、GF_JWT_SECRET）。
+# - 默认使用 SQLite（执行目录下的 clavis.db）；生产改用 MySQL，并修改 jwt.secret、关闭 database.debug。
+server:
+  address: ":8000"                        # HTTP 监听地址
+  openapiPath: "/api.json"                # OpenAPI JSON 路径
+  swaggerPath: "/swagger"                 # Swagger UI 路径
+logger:
+  level: "all"                            # 日志级别
+  stdout: true                            # 是否输出到标准输出
+database:
+  default:
+    link: "sqlite::@file(./clavis.db)"     # 默认 SQLite；MySQL 示例：mysql:user:pass@tcp(127.0.0.1:3306)/clavis?loc=Local&parseTime=true
+    debug: true                           # 是否打印 SQL 调试日志（生产置 false）
+jwt:
+  secret: "change-me-in-production"       # JWT 签名密钥（生产必须修改）
+  accessExpire: "30m"                     # access token 有效期（time.ParseDuration 格式）
+  refreshExpire: "168h"                   # refresh token 有效期（7 天）
+  cookieName: "clavis_refresh_token"      # refresh token 的 HttpOnly Cookie 名
+  cookieSecure: false                     # 生产 HTTPS 环境置 true
+redis:
+  address: ""                             # 可选；配置后 JWT 黑名单改用 Redis，否则使用本地 gcache
+cors:
+  allowOrigins: "*"                       # 允许的来源，逗号分隔；* 表示允许任意 Origin（回显 Origin 并允许携带 Cookie）
+app:
+  syncApiOnStart: true                    # 启动时自动补齐 cl_api 缺失路由（阶段 3 接入）
