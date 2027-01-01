@@ -2,7 +2,10 @@ module github.com/chang110/clavis
 
 go 1.25.0
 
-require github.com/gogf/gf/v2 v2.10.7
+require (
+	github.com/gogf/gf/v2 v2.10.7
+	github.com/golang-jwt/jwt/v5 v5.4.0
+)
 
 require (
 	github.com/BurntSushi/toml v1.5.0 // indirect
