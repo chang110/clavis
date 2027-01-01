@@ -61,7 +61,7 @@ clavis/
 │   │   │   └── example/
 │   │   ├── dao/                             # gf gen dao 生成
 │   │   ├── logic/                           # 业务实现
-│   │   ├── middleware/                      # CORS / Response / RequestLog / Auth / Permission
+│   │   ├── middleware/                      # CORS / RequestLog / Response / Auth / Permission
 │   │   ├── model/
 │   │   │   ├── do/                          # gf gen dao 生成
 │   │   │   ├── entity/                      # gf gen dao 生成
@@ -133,7 +133,8 @@ clavis/
 
 - 入口：`main.go` → `internal/cmd`（`gcmd`），两个子命令：
   - 默认 `main`：启动 HTTP 服务；启动时按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7）
-  - `db:init`：按当前数据库驱动的配置执行 `manifest/sql/<driver>.sql` 建表，再依次执行 `internal/bootstrap/seed` 中的模块种子（幂等，可重复执行）；任一步失败则回滚/报错退出
+  - `db:init`：按当前数据库驱动的配置执行 `manifest/sql/<driver>.sql` 建表，再依次执行 `internal/bootstrap/seed` 中的模块种子（幂等，可重复执行）；失败时报错并非零退出（MySQL DDL 自动提交，无法整体回滚，修复后可幂等重跑）
+- 中间件链顺序：`CORS → RequestLog → Response → Auth → Permission`（`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；中间件均为工厂函数返回 `ghttp.HandlerFunc`）
 - 配置 `manifest/config/config.yaml`：
 
 ```yaml
@@ -165,7 +166,7 @@ app:
 - 本地开箱用 SQLite：`database.default.link: "sqlite::@file(./clavis.db)"`，驱动包 `github.com/gogf/gf/contrib/drivers/sqlite/v2`
 - 生产用 MySQL 8：驱动包 `github.com/gogf/gf/contrib/drivers/mysql/v2`
 - 数据库访问全部通过 GoFrame ORM（`g.DB()`/`dao`），不写方言 SQL（两份 `manifest/sql` 仅用于初始化）
-- 环境变量覆盖配置使用 GoFrame 默认机制（`GF_` 前缀，例如 `GF_DATABASE_DEFAULT_LINK`），并在 `.env.example` 与 README 中说明
+- 环境变量覆盖：`GF_` 前缀对应配置路径（点号转下划线并大写，如 `GF_DATABASE_DEFAULT_LINK`）；由于 GoFrame 默认只在配置缺省时回退环境变量，启动与 `db:init` 时由 `internal/config.ApplyEnvOverrides` 显式加载 `server/.env`（不覆盖已有进程环境变量）并把 `GF_*` 写入配置，详见 `docs/configuration.md` 与 `server/.env.example`
 
 **Go 版本**：GoFrame v2.10.x 要求 Go ≥ 1.25，`server/go.mod` 声明 `go 1.25.0`；本地 go 1.23 通过 `GOTOOLCHAIN=auto` 自动下载工具链，CI 固定 Go 1.25。
 
@@ -208,7 +209,7 @@ app:
 
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
 - 内置角色 `super_admin`：绕过所有权限判定，不可删除、不可修改 code、不可移除内置管理员账号的绑定
-- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自 `r.GetCurrentRoute().Route`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
+- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
 - 公开接口（无需登录）：`/auth/login`、`/auth/refresh`、`/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
 - 前端按钮级控制：`v-access:code="'system:user:create'"`
@@ -330,7 +331,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 ### 4.8 种子数据
 
-**实现方式**：种子用 Go 代码写在 `internal/bootstrap/seed/`，**每个模块一个文件**（如 `seed_system.go`、`seed_example.go`、`seed_core.go`），导出 `func Seed(ctx context.Context) error`，在 `internal/bootstrap/seed/seed.go` 的有序清单 `All` 中登记；由 `db:init` 按序执行。全部幂等：按唯一键（`code`、`name`、`method+path`、`username`）判断记录是否已存在，存在则跳过。新增模块只需在自己的 seed 文件里定义菜单/按钮权限/字典，并在 `All` 中登记（见 §11.7）。
+**实现方式**：种子用 Go 代码写在 `internal/bootstrap/seed/`，**每个模块一个文件**（如 `seed_system.go`、`seed_example.go`、`seed_core.go`），导出 `func Seed<Module>(ctx context.Context) error`（如 `SeedSystem`），在 `internal/bootstrap/seed/seed.go` 的有序清单 `All`（`[]seed.Module{{Name, Seed}}`）中登记；由 `db:init` 按序执行。全部幂等：按唯一键（`code`、`name`、`method+path`、`username`）判断记录是否已存在，存在则跳过。新增模块只需在自己的 seed 文件里定义菜单/按钮权限/字典，并在 `All` 中登记（见 §11.7）。
 
 **内容**：
 
@@ -564,7 +565,7 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
 | 新增前端页面 | `web/apps/web-ele/src/views/<module>/<page>/index.vue` | 后台「菜单管理」配置 `component: /<module>/<page>/index`，或在模块 seed 中声明菜单 | `docs/frontend.md`（仅当约定变化时） |
 | 新增前端 API 调用 | `web/apps/web-ele/src/api/<module>/<entity>.ts` | — | — |
 | 新增权限码 | 模块 seed 中 `cl_menu` 按钮节点的 `permission` | 角色管理里绑定给角色 | `docs/permissions.md`（CI 校验与 seed 一致） |
-| 新增配置项 | `server/manifest/config/config.yaml` + 读取处（`internal/consts` 或 `set`） | 需要环境变量覆盖时补 `.env.example` | `docs/configuration.md` |
+| 新增配置项 | `server/manifest/config/config.yaml` + 读取处（`internal/consts` 或 `set`） | 需要环境变量覆盖时补 `server/.env.example` | `docs/configuration.md` |
 | 新增错误码 | `server/internal/consts/code.go` | — | `docs/architecture.md`（错误码表） |
 | 新增中间件 | `server/internal/middleware/` | `internal/cmd/router.go` 挂到对应分组 | `docs/architecture.md`（中间件链） |
 | 新增字典 | 模块 seed 中写 `cl_dict_type`/`cl_dict_data` | — | —（数据变更无需改文档） |
@@ -605,7 +606,7 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
 4. **控制器**：`gf gen ctrl` 生成骨架后，在 `internal/controller/<module>/` 实现方法；模块对外暴露 `NewV1()`
 5. **业务逻辑**：`internal/logic/<module>/<entity>.go`，实现 `Service`；运行 `gf gen service` 生成/更新 `internal/service` 接口
 6. **路由登记（唯一手工登记点）**：`internal/cmd/router.go` 的 `group.Bind(...)` 列表中加入 `xxx.NewV1()`
-7. **模块种子**：新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed(ctx)`，写入菜单树（目录/菜单/按钮 + `permission`）、词典等；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单中登记
+7. **模块种子**：新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedSystem`），写入菜单树（目录/菜单/按钮 + `permission`）、词典等；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）中登记
 8. **测试**：`internal/logic/<module>/*_test.go` + 集成测试用例（权限与 CRUD）
 9. **前端**（如需界面）：`views/<module>/<entity>/index.vue` + `api/<module>/<entity>.ts`；菜单由 seed 或后台菜单管理提供，`component` 填 `/<module>/<entity>/index`
 10. **文档**：`docs/database.md`、`docs/permissions.md`、`README.md` 功能清单、`CHANGELOG.md`；扩展流程本身有变化时更新 `docs/extension.md`
@@ -613,9 +614,15 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
 **`internal/cmd/router.go` 结构（全站唯一的路由/中间件注册处）**：
 
 ```go
-func registerRoutes(s *ghttp.Server) {
+func registerRoutes(s *ghttp.Server, cfg *config.Config, tokens *jwt.Manager) {
     s.Group("/api/v1", func(group *ghttp.RouterGroup) {
-        group.Middleware(middleware.CORS, middleware.Response, middleware.RequestLog, middleware.Auth, middleware.Permission)
+        group.Middleware(
+            middleware.CORS(cfg.CORS.AllowOrigins),
+            middleware.RequestLog(),
+            middleware.Response(),
+            middleware.Auth(tokens),
+            middleware.Permission(),
+        )
         group.Bind(
             auth.NewV1(),    // /auth/codes、/user/info、/menu/all（公开路径由 Auth 白名单放行）
             system.NewV1(),  // /system/**
@@ -627,7 +634,7 @@ func registerRoutes(s *ghttp.Server) {
 ```
 
 - 免登录白名单（`/auth/login`、`/auth/refresh`）维护在 `internal/middleware/auth.go`
-- 权限中间件按**路由模板**匹配（`r.GetCurrentRoute().Route`，如 `/api/v1/system/users/{id}`），与 `cl_api.path` 中存储的模板一致
+- 权限中间件按**路由模板**匹配（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`），与 `cl_api.path` 中存储的模板一致
 
 ### 11.4 新增前端页面的流程
 
@@ -658,7 +665,7 @@ func registerRoutes(s *ghttp.Server) {
 | 菜单与权限码初始值 | `internal/bootstrap/seed/seed_<module>.go` | `db:init` 写入数据库；`/auth/codes` 按角色实时计算 |
 | 表结构 | `manifest/sql/{mysql,sqlite}.sql` | `gf gen dao` 生成 `dao/entity/do` |
 | 权限码文档 | `docs/permissions.md` | CI 校验与 seed 一致 |
-| 配置项 | `manifest/config/config.yaml` | 文档 `docs/configuration.md` 与 `.env.example` |
+| 配置项 | `manifest/config/config.yaml` | 文档 `docs/configuration.md` 与 `server/.env.example` |
 | 接口文档 | 代码中的 `g.Meta` 注解 | GoFrame 自动生成 `/api.json`、`/swagger` |
 
 ### 11.7 为什么这样设计
@@ -730,7 +737,7 @@ func registerRoutes(s *ghttp.Server) {
 | `server/internal/logic/<module>/*.go` | 业务实现所在；新增/修改方法后执行 `gf gen service` 更新接口；返回错误用 `consts/code.go` 中的错误码 |
 | `server/internal/middleware/*.go` | 用途、挂载位置（在 router.go 的分组）；免登录白名单维护规则 |
 | `server/internal/consts/code.go` | 错误码分段规则与 HTTP 状态映射；新增错误码同步 `docs/architecture.md` |
-| `server/manifest/config/config.yaml` | 每个配置项行内注释；改后同步 `docs/configuration.md` 与 `.env.example` |
+| `server/manifest/config/config.yaml` | 每个配置项行内注释；改后同步 `docs/configuration.md` 与 `server/.env.example` |
 | `server/manifest/sql/{mysql,sqlite}.sql` | 只放 DDL；两份必须同步修改；语句幂等；种子在 `internal/bootstrap/seed`（不要在此写 INSERT 种子） |
 | `server/hack/config.yaml` | 仅开发期 `gf gen` 配置；连接信息示例，不写真实密钥 |
 | `server/internal/dao`、`model/entity`、`model/do`、`service/*.go` | 生成文件：保留 `Code generated ... DO NOT EDIT` 标记与说明「改表/改 logic 后重新生成，不手改」 |

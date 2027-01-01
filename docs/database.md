@@ -11,11 +11,11 @@
 |---|---|---|
 | `cl_user` | 用户 | `id`, `username`(uk), `password`(bcrypt), `nickname`, `avatar`, `email`, `phone`, `status`, `remark`, `created_at`, `updated_at`, `deleted_at` |
 | `cl_role` | 角色 | `id`, `code`(uk), `name`, `sort`, `status`, `remark`, `created_at`, `updated_at` |
-| `cl_user_role` | 用户-角色关联 | `id`, `user_id`, `role_id`（uk: user_id+role_id） |
+| `cl_user_role` | 用户-角色关联 | `id`, `user_id`, `role_id`, `created_at`（uk: user_id+role_id） |
 | `cl_menu` | 菜单/按钮 | `id`, `parent_id`, `type`(`catalog`/`menu`/`button`), `name`(uk), `path`, `component`, `redirect`, `icon`, `order_no`, `permission`, `status`, `hidden`, `keep_alive`, `affix_tab`, `forbidden_visible`, `created_at`, `updated_at` |
-| `cl_role_menu` | 角色-菜单关联 | `id`, `role_id`, `menu_id`（uk: role_id+menu_id） |
+| `cl_role_menu` | 角色-菜单关联 | `id`, `role_id`, `menu_id`, `created_at`（uk: role_id+menu_id） |
 | `cl_api` | API 权限记录 | `id`, `name`, `method`, `path`, `group`, `remark`, `created_at`, `updated_at`（uk: method+path） |
-| `cl_role_api` | 角色-API 关联 | `id`, `role_id`, `api_id`（uk: role_id+api_id） |
+| `cl_role_api` | 角色-API 关联 | `id`, `role_id`, `api_id`, `created_at`（uk: role_id+api_id） |
 | `cl_dict_type` | 字典类型 | `id`, `code`(uk), `name`, `status`, `remark`, `created_at`, `updated_at` |
 | `cl_dict_data` | 字典数据 | `id`, `type_code`, `label`, `value`, `sort`, `status`, `remark`, `created_at`, `updated_at`（uk: type_code+value） |
 | `cl_example_article` | 示例文章 | `id`, `title`, `category`, `status`, `author`, `content`, `created_at`, `updated_at`, `deleted_at` |
@@ -33,13 +33,21 @@ erDiagram
   cl_dict_type ||--o{ cl_dict_data : contains
 ```
 
+## DDL 与 db:init 实现（阶段 2）
+
+- DDL 路径：`server/manifest/sql/{mysql,sqlite}.sql`；`server/manifest/sql/embed.go` 的 `sqlfs` 包用 `go:embed` 嵌入两份文件，仅支持 `mysql` / `sqlite`。
+- `db:init` 按 `database.default.link` 前缀识别驱动 → 逐条执行对应 DDL → 再执行 `seed.Run(ctx)`；`CREATE TABLE IF NOT EXISTS` 与幂等种子保证可重复执行。
+- MySQL DDL 自动提交，失败时无法整体回滚；任一步失败则命令非零退出，修复后可幂等重跑。
+- `cl_api.group` 是 MySQL 保留字：MySQL DDL 用反引号、SQLite DDL 用双引号；两份 DDL 的表、字段、唯一约束、索引保持语义一致。
+
 ## 初始化与种子
 
 - `cd server && go run main.go db:init`：执行对应驱动的 DDL，再按序执行 `internal/bootstrap/seed` 的模块种子（幂等，可重复执行）
-- 种子内容见设计文档 §4.8；种子用 Go 实现，新增模块在 `seed_<module>.go` 中定义并在 `seed.go` 的 `All` 中登记
+- 种子内容见设计文档 §4.8；种子用 Go 实现：`internal/bootstrap/seed/seed.go` 的 `All` 为有序清单 `[]seed.Module{{Name, Seed}}`，模块文件导出 `Seed<Module>(ctx)`（如同一包内的 `SeedSystem`）并登记到 `All`
+- 所有 seed 按唯一键判重、幂等，禁止依赖固定自增 ID；阶段 2 `All` 为空，阶段 3 起登记业务种子
 
 ## 变更表结构
 
 1. 同时修改 `manifest/sql/mysql.sql` 与 `manifest/sql/sqlite.sql`（`CREATE TABLE IF NOT EXISTS`，保持字段/索引一致）
-2. `cd server && gf gen dao` 重新生成 `internal/dao`、`internal/model/entity`、`internal/model/do`
+2. 开发期生成流程：`cd server && go run main.go db:init && gf gen dao`（`hack/config.yaml` 指向本地 SQLite），生成文件不手改
 3. 更新本文件；执行 `go run main.go db:init` 验证幂等

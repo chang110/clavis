@@ -36,7 +36,7 @@ clavis/
 
 ## 快速开始
 
-> 后端 `server/`、前端 `web/` 将在后续里程碑落地；当前仓库处于骨架阶段。
+> 后端 `server/` 已提供 GoFrame 后端底座（`cd server && go run main.go db:init` 可初始化 SQLite）；前端 `web/` 将在后续阶段落地。
 
 ```bash
 # 后端初始化数据库（默认 SQLite）并启动

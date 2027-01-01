@@ -12,7 +12,7 @@
 | 新增前端页面 | `web/apps/web-ele/src/views/<module>/<page>/index.vue` | 后台「菜单管理」配 `component: /<module>/<page>/index`，或模块 seed | `docs/frontend.md`（仅约定变化时） |
 | 新增前端 API 调用 | `web/apps/web-ele/src/api/<module>/<entity>.ts` | — | — |
 | 新增权限码 | 模块 seed 的按钮节点 `permission` | 角色管理绑定 | `docs/permissions.md`（CI 校验） |
-| 新增配置项 | `server/manifest/config/config.yaml` + 读取处 | `.env.example` | `docs/configuration.md` |
+| 新增配置项 | `server/manifest/config/config.yaml` + 读取处 | `server/.env.example` | `docs/configuration.md` |
 | 新增错误码 | `server/internal/consts/code.go` | — | `docs/architecture.md` |
 | 新增中间件 | `server/internal/middleware/` | `internal/cmd/router.go` 挂到分组 | `docs/architecture.md` |
 | 只加菜单（不改代码） | 后台「系统管理 → 菜单管理」 | — | — |
@@ -25,7 +25,7 @@
 2. `cd server && gf gen ctrl`，在 `internal/controller/system/` 实现方法，转发到 `service.User()` 对应方法
 3. 在 `internal/logic/system/user/` 实现业务，`gf gen service` 更新 `internal/service`
 4. 权限码：优先复用已有（如 `system:user:update`）；确需新增则在 `internal/bootstrap/seed/seed_system.go` 增加按钮节点与 `permission`
-5. API 记录：无需手工处理（启动时 `app.syncApiOnStart` 自动补齐，或 `POST /api/v1/system/apis/sync`）
+5. API 记录：无需手工处理（阶段 3 接入后，启动时 `app.syncApiOnStart` 自动补齐，或 `POST /api/v1/system/apis/sync`）
 6. 后台「角色管理」给角色授权（分配 API / 菜单）
 7. 补测试（正常 + 权限/校验异常路径）
 8. 更新 `docs/permissions.md`（新增权限码时）、`docs/architecture.md`（新增错误码时）、`CHANGELOG.md`
@@ -38,7 +38,7 @@
 4. `gf gen ctrl` 生成骨架并在 `internal/controller/<module>/` 实现，模块导出 `NewV1()`
 5. `internal/logic/<module>/<entity>.go` 实现业务，`gf gen service`
 6. `internal/cmd/router.go` 的 `group.Bind(...)` 加一行（**唯一手工登记点**）
-7. 新建 `internal/bootstrap/seed/seed_<module>.go` 导出 `Seed(ctx) error`，写菜单/按钮权限/字典；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单登记
+7. 新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedSystem`），写菜单/按钮权限/字典；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）登记
 8. 补测试（logic 单测 + 集成用例）
 9. 前端页面：`views/<module>/<entity>/index.vue` + `api/<module>/<entity>.ts`；菜单 `component` = `/<module>/<entity>/index`
 10. 更新 `docs/database.md`、`docs/permissions.md`、`README.md` 功能清单、`CHANGELOG.md`
@@ -47,7 +47,13 @@
 
 ```go
 s.Group("/api/v1", func(group *ghttp.RouterGroup) {
-    group.Middleware(middleware.CORS, middleware.Response, middleware.RequestLog, middleware.Auth, middleware.Permission)
+    group.Middleware(
+        middleware.CORS(cfg.CORS.AllowOrigins),
+        middleware.RequestLog(),
+        middleware.Response(),
+        middleware.Auth(tokens),
+        middleware.Permission(),
+    )
     group.Bind(
         auth.NewV1(),
         system.NewV1(),
@@ -56,6 +62,9 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
     )
 })
 ```
+
+- 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码
+- 阶段 2 尚无业务模块，`group.Bind` 留待阶段 3 接入 `auth`/`system`/`example`
 
 ## 新增前端页面
 
@@ -69,8 +78,8 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 
 - [ ] 四件套齐全：`api`、`controller`、`logic`、`service`（数据表另有 `dao`/`entity`/`do`）
 - [ ] 新模块已在 `internal/cmd/router.go` 登记；新 API 无需改 router
-- [ ] 菜单/按钮权限已在 `seed_<module>.go` 定义；新 seed 文件已在 `seed.go` 的 `All` 登记
-- [ ] `cl_api` 可由启动同步 / `POST /api/v1/system/apis/sync` 自动补齐（不手工维护 API 种子）
+- [ ] 菜单/按钮权限已在 `seed_<module>.go` 定义（导出 `Seed<Module>(ctx)`）；新 seed 文件已在 `seed.go` 的 `All` 登记
+- [ ] `cl_api` 可由启动同步 / `POST /api/v1/system/apis/sync` 自动补齐（阶段 3 接入，不手工维护 API 种子）
 - [ ] 两份 DDL 同步修改且幂等
 - [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
 - [ ] 新增逻辑有测试
@@ -81,9 +90,9 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 
 | 信息 | 唯一来源 | 派生/自动同步 |
 |---|---|---|
-| 路由与中间件 | `internal/cmd/router.go` | API 记录自动同步到 `cl_api` |
+| 路由与中间件 | `internal/cmd/router.go` | API 记录自动同步到 `cl_api`（阶段 3 接入） |
 | 菜单与权限码初始值 | `internal/bootstrap/seed/seed_<module>.go` | `db:init` 写入；`/auth/codes` 实时计算 |
 | 表结构 | `manifest/sql/{mysql,sqlite}.sql` | `gf gen dao` 生成 `dao/entity/do` |
 | 权限码文档 | `docs/permissions.md` | CI 校验与 seed 一致 |
-| 配置项 | `manifest/config/config.yaml` | `docs/configuration.md`、`.env.example` |
+| 配置项 | `manifest/config/config.yaml` | `docs/configuration.md`、`server/.env.example` |
 | 接口文档 | 代码 `g.Meta` 注解 | 自动生成 `/api.json`、`/swagger` |

@@ -15,7 +15,12 @@ Clavis 使用或派生自以下第三方开源项目。各组件的版权与许�
 
 > 引入/移除依赖时，请在同一个提交中更新本表。
 
-（当前阶段尚未引入，见 `server/go.mod`）
+| 组件 | 版本 | 许可证 | 版权声明 / 来源 |
+|---|---|---|---|
+| [GoFrame](https://github.com/gogf/gf) (`github.com/gogf/gf/v2`) | v2.10.7 | MIT | Copyright (c) 2017 GoFrame Team https://goframe.org |
+| GoFrame MySQL 驱动 (`github.com/gogf/gf/contrib/drivers/mysql/v2`) | v2.10.7 | MIT | 同 GoFrame |
+| GoFrame SQLite 驱动 (`github.com/gogf/gf/contrib/drivers/sqlite/v2`) | v2.10.7 | MIT | 同 GoFrame |
+| [golang-jwt/jwt](https://github.com/golang-jwt/jwt) (`github.com/golang-jwt/jwt/v5`) | v5.4.0 | MIT | 版权与许可证原文见上游 LICENSE |
 
 ## npm 直接依赖
 

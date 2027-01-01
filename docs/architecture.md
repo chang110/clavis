@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   B[浏览器 / web-ele] -->|"HTTP /api/v1"| S[GoFrame server]
-  S --> MW1[CORS] --> MW2[Response] --> MW3[RequestLog] --> MW4[Auth] --> MW5[Permission]
+  S --> MW1[CORS] --> MW2[RequestLog] --> MW3[Response] --> MW4[Auth] --> MW5[Permission]
   MW5 --> C[Controller] --> L[Logic] --> D[DAO] --> DB[(MySQL / SQLite)]
 ```
 
@@ -17,24 +17,36 @@ flowchart LR
 | 控制器 | `server/internal/controller/<module>` | 只做转发，不写业务 |
 | 业务逻辑 | `server/internal/logic/<module>` | 业务实现；`gf gen service` 生成接口到 `internal/service` |
 | 数据访问 | `server/internal/dao`、`internal/model/entity`、`internal/model/do` | `gf gen dao` 生成，不手改 |
-| 中间件 | `server/internal/middleware` | CORS / Response / RequestLog / Auth / Permission |
+| 配置 | `server/internal/config` | 强类型加载与校验；`.env` 与 `GF_` 环境变量覆盖（`ApplyEnvOverrides`） |
+| 令牌 | `server/internal/pkg/jwt` | HS256 双 token 与 jti 黑名单（gcache / Redis 可选） |
+| 中间件 | `server/internal/middleware` | CORS / RequestLog / Response / Auth / Permission（工厂函数返回 `ghttp.HandlerFunc`） |
+| 初始化 | `server/internal/bootstrap/dbinit`、`server/manifest/sql/embed.go` | 按驱动执行嵌入 DDL，再调用 `seed.Run` |
 | 种子 | `server/internal/bootstrap/seed` | 模块化 Go 种子，`db:init` 执行，幂等 |
+
+## 启动与初始化流程
+
+- 启动：`main.go` 注册 mysql/sqlite 驱动 → `cmd.Main` → `config.Load` → `jwt.NewBlacklist` / `jwt.New` → `g.Server()` → `registerRoutes` → `s.Run()`。
+- `db:init`：由 `database.default.link` 前缀确定 mysql/sqlite → 执行嵌入的 DDL 全部语句 → `seed.Run` 按 `seed.All` 顺序执行（幂等）。
 
 ## 中间件链（顺序）
 
-1. `middleware.CORS`：跨域（配置项 `cors.allowOrigins`）
-2. `middleware.Response`：统一响应 `{code, message, data}` 与错误码 → HTTP 状态映射
-3. `middleware.RequestLog`：method/path/status/耗时/请求 ID 写入 glog
-4. `middleware.Auth`：解析 `Authorization: Bearer`，设置当前用户到 ctx；白名单 `/auth/login`、`/auth/refresh`
-5. `middleware.Permission`：按 `(method, 路由模板)` 查 `cl_api` 与角色绑定，未授权返回 40300
+1. `middleware.CORS(allowOrigins)`：跨域（配置项 `cors.allowOrigins`，逗号分隔；`*` 回显任意 Origin 并允许 credentials，OPTIONS 预检直接返回 204）
+2. `middleware.RequestLog()`：透传/生成 `X-Request-Id`，记录 method/path/最终状态码/耗时；位于 `Response` 外层以记录最终状态码
+3. `middleware.Response()`：统一响应 `{code, message, data}` 与错误码 → HTTP 状态映射；handler 已自行写出响应（如 `/api/v1/auth/refresh` 纯字符串）时跳过包装
+4. `middleware.Auth(tokens)`：解析 `Authorization: Bearer`，校验签名/过期/类型/黑名单，设置当前用户到 ctx；免登录白名单 `/api/v1/auth/login`、`/api/v1/auth/refresh`（完整路由模板）
+5. `middleware.Permission()`：按 `(method, 路由模板)` 查 `cl_api` 与角色绑定；`super_admin` 直接放行；未登记接口只要求登录；失败返回 40300
 
-## 鉴权链路
+路由模板通过 `currentRoute(r)` 从 `r.GetServeHandler().Handler.Router.Uri` 获取（如 `/api/v1/system/users/{id}`，未命中路由时为空），与 `cl_api.path` 存储形式一致。
+
+## 鉴权与令牌
 
 1. `POST /api/v1/auth/login` → 返回 `{accessToken}` 并下发 HttpOnly Cookie `clavis_refresh_token`
 2. 后续请求携带 `Authorization: Bearer <accessToken>`
 3. access token 过期/无效 → HTTP 401 → 前端自动 `POST /api/v1/auth/refresh` 换取新 token 并重放请求；失败则登出
 4. 权限判定：角色 → `cl_role_api` → `cl_api`；`super_admin` 角色直接放行
 5. 按钮级权限码：`/auth/codes` 返回当前用户所有菜单节点的 `permission`
+
+JWT 使用 HS256：access payload 含 `uid, username, roles[], typ=access, iss=clavis, sub=uid, jti, iat, exp`（默认 30 分钟）；refresh 同理 `typ=refresh`（默认 7 天）。黑名单 jti 默认存 gcache，`redis.address` 非空时改用 Redis；Auth 中间件检查黑名单；未认证统一 40100 / HTTP 401。
 
 ## 错误码
 
@@ -47,6 +59,8 @@ flowchart LR
 | `40400` | 404 | 资源不存在 |
 | `50000` | 500 | 服务内部错误 |
 | `1xxxx` | 200 | 业务错误（如用户名已存在） |
+
+错误码到 HTTP 状态由 `internal/consts.HTTPStatus` 映射：0→200、40000+→400、40100→401、40300→403、40400→404、50000→500、1xxxx→200。
 
 ## 相关文档
 
