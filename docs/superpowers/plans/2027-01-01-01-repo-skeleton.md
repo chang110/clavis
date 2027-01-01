@@ -1507,6 +1507,10 @@ cd /root/project/clavis && git add .github/PULL_REQUEST_TEMPLATE.md .github/ISSU
 - [ ] **Step 1: 创建 `.github/workflows/ci.yml`（阶段 1 版本；后续阶段按计划追加 server / web job 与 web/LICENSE 校验）**
 
 ```yaml
+# 约定（详见 docs/development.md）：
+# - 本文件是 CI 唯一配置；检查项与本地命令一致（make license-check / node scripts/check-docs.mjs）
+# - 改检查规则时同步更新 docs/development.md 与 PR 模板
+# - 后续阶段在此追加 server / web job 与 web/LICENSE 校验
 name: CI
 
 on:

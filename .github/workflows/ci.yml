@@ -1,0 +1,31 @@
+# 约定（详见 docs/development.md）：
+# - 本文件是 CI 唯一配置；检查项与本地命令一致（make license-check / node scripts/check-docs.mjs）
+# - 改检查规则时同步更新 docs/development.md 与 PR 模板
+# - 后续阶段在此追加 server / web job 与 web/LICENSE 校验
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  license-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 校验许可证与声明文件
+        run: make license-check
+
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 文档与约定检查
+        run: node scripts/check-docs.mjs
