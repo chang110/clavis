@@ -34,7 +34,7 @@ Clavis 是一个开源的中后台管理框架（admin framework）：
 3. 后端模块：认证、用户、角色、菜单、API、字典、示例文章（`example`）
 4. 前端集成：Vben 精简为 `web-ele` 单应用、对接后端认证与动态菜单、六个模块的管理页面、登录页
 5. 测试：后端核心路径单元测试 + HTTP 冒烟测试；前端 typecheck + build
-6. 文档：快速开始、架构说明、配置说明、贡献指南
+6. 文档：README（中/英）、CONTRIBUTING、docs/* 开发文档、CHANGELOG——与代码**同步更新**，规则见 §10
 
 ### 2.2 明确不做（留给后续里程碑）
 
@@ -83,14 +83,30 @@ clavis/
 │   ├── Dockerfile.server
 │   └── nginx.conf                           # 生产前端反代示例
 ├── docs/
-│   ├── superpowers/specs/2027-01-01-clavis-design.md
-│   ├── architecture.md
-│   └── configuration.md
-├── .github/workflows/ci.yml
+│   ├── superpowers/specs/2027-01-01-clavis-design.md   # 本设计文档
+│   ├── superpowers/plans/                   # 实现计划
+│   ├── architecture.md                      # 总体架构与请求/鉴权链路
+│   ├── backend.md                           # 后端开发指南（新增模块步骤、分层约定）
+│   ├── frontend.md                          # 前端开发指南（新增页面/菜单步骤、Vben 约定）
+│   ├── configuration.md                     # 配置项与环境变量说明
+│   ├── database.md                          # 数据表结构与关系
+│   ├── permissions.md                       # RBAC 模型与权限码清单
+│   ├── development.md                       # 本地开发、测试、代码生成命令
+│   ├── deployment.md                        # 部署指南（Docker、Nginx、生产注意）
+│   └── roadmap.md                           # 路线图（MVP 后计划）
+├── .github/
+│   ├── workflows/ci.yml
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml}
+├── scripts/
+│   └── check-docs.mjs                       # 文档链接与权限码一致性校验（CI docs-check）
+├── CHANGELOG.md                             # Keep a Changelog，起始 0.1.0
+├── CONTRIBUTING.md                          # 贡献指南（分支/提交/测试/PR 流程）
 ├── LICENSE
+├── README.md                                # 中文主文档
+├── README.en.md                             # 英文简版
 ├── THIRD_PARTY_NOTICES.md                   # 第三方组件许可与版权声明
-├── Makefile                                 # 根级便捷命令
-└── README.md
+└── Makefile                                 # 根级便捷命令
 ```
 
 ### 3.1 Vben 裁剪清单
@@ -382,6 +398,7 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 - job `server`：setup-go 1.25 → `go vet ./...` → `go test ./...` → `go build ./...`（工作目录 `server`）
 - job `web`：setup-node 24 + pnpm 11.16.0 → `pnpm install --frozen-lockfile` → `pnpm check:type`（= `turbo run typecheck`）→ `pnpm build:ele`（= `pnpm run build --filter=@vben/web-ele`）（工作目录 `web`）
 - job `license-check`：校验根 `LICENSE`、`web/LICENSE`（与上游 Vben 原文一致）、`THIRD_PARTY_NOTICES.md`、`web/README.md`、字体 `OFL.txt` 存在且非空（§9.2）
+- job `docs-check`：运行 `scripts/check-docs.mjs`，校验 Markdown 相对链接、必需文档存在且非空、`docs/permissions.md` 权限码与种子 SQL 一致（§10.5）
 
 ### 6.4 端到端验收（手动 + 冒烟脚本）
 
@@ -394,14 +411,16 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 
 ## 7. 实现顺序
 
-| 阶段 | 内容 | 完成标准 |
-|---|---|---|
-| 1 | 仓库骨架：LICENSE、THIRD_PARTY_NOTICES.md、README、Makefile、CI、deploy 模板 | 目录齐全，CI 可跑，合规检查通过 |
-| 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、SQL 种子（mysql+sqlite） | `go run main.go db:init` 成功且幂等，服务启动 |
-| 3 | server 业务：auth/user/role/menu/api/dict/example | 冒烟脚本全绿 |
-| 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | 登录进入后台，各页面可 CRUD |
-| 5 | 测试补齐 + 端到端验收 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
-| 6 | 文档：README（快速开始）、architecture.md、configuration.md | 新人照 README 可跑起项目 |
+每个阶段都必须**同步产出/更新对应文档**（同提交），文档不是收尾阶段才补的（规则见 §10）。
+
+| 阶段 | 代码内容 | 同步产出/更新的文档 | 完成标准 |
+|---|---|---|---|
+| 1 | 仓库骨架：Makefile、CI、deploy 模板 | `LICENSE`、`THIRD_PARTY_NOTICES.md`（初版）、`README.md`+`README.en.md`（骨架版）、`CONTRIBUTING.md`、`CHANGELOG.md`（Unreleased 段）、PR/Issue 模板、CI 合规与文档检查 | 目录齐全，CI 可跑，合规与文档检查通过 |
+| 2 | server 底座：配置、cmd、中间件、错误码、JWT、dao/entity、`db:init`、SQL 种子（mysql+sqlite） | `docs/architecture.md`（后端分层/中间件/鉴权链路）、`docs/configuration.md`、`docs/database.md`、`docs/development.md`（环境/启动/db:init）、`CHANGELOG.md` | `go run main.go db:init` 成功且幂等，服务启动；文档中的命令实测可跑 |
+| 3 | server 业务：auth/user/role/menu/api/dict/example | `docs/backend.md`（新增模块步骤）、`docs/permissions.md`（RBAC 模型与权限码清单）、`docs/database.md`/`configuration.md` 随实现校对、`CHANGELOG.md` | 冒烟脚本全绿 |
+| 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | `docs/frontend.md`、`web/README.md`、README 快速开始完善、`docs/permissions.md`（前端按钮权限码）、`CHANGELOG.md` | 登录进入后台，各页面可 CRUD |
+| 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
+| 6 | 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
 
 ## 8. 关键决策记录
 
@@ -416,6 +435,7 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 | 菜单路由 | 后端菜单树驱动（Vben backend 模式） | 菜单可运行时配置 |
 | 前端基线 | Vben Admin 5.7.0 裁剪为 `web-ele` | 保留上游内核，便于升级 |
 | 版权合规 | 保留上游 LICENSE 与版权声明、维护 `THIRD_PARTY_NOTICES.md`、CI 校验 | 遵循 MIT 与 OFL 的声明保留义务（§9） |
+| 文档同步 | 文档与代码同提交 + 阶段 Gate + CI 文档检查 | 开源项目交付质量的一部分，避免文档腐化（§10） |
 
 ## 9. 许可证与版权合规
 
@@ -454,3 +474,60 @@ MySQL 与 SQLite 各维护一份初始化脚本 `manifest/sql/mysql.sql`、`mani
 
 - 打包 Docker 镜像或前端产物时，`web/LICENSE`、上游版权头、OFL 字体许可文本必须随产物保留（镜像内保留许可证目录或将声明随附）
 - 项目若未来引入非 MIT/Apache-2.0 类依赖（如 GPL/AGPL），需先评审再引入
+
+## 10. 文档体系与同步规则
+
+开源项目的文档是交付物的一部分，与代码同等级维护：**文档随代码同步提交，不允许事后补写**。
+
+### 10.1 原则
+
+1. **同提交原则**：功能、接口、配置项、表结构、权限码任一变更，对应文档必须在同一个提交 / PR 中更新
+2. **代码即接口文档**：接口细节以 GoFrame 自动生成的 OpenAPI（`/api.json`、`/swagger`）为权威来源；`docs/` 只维护接口总览、约定与示例
+3. **面向新人**：照 README 能在 5 分钟内本地跑起来；照 `docs/backend.md`、`docs/frontend.md` 能独立完成「新增一个模块 / 页面」
+4. **中英双语 README**：`README.md` 为中文主文档，`README.en.md` 为英文简版；`docs/` 以中文为准
+
+### 10.2 文档清单与更新时机
+
+| 文档 | 内容 | 何时必须更新 |
+|---|---|---|
+| `README.md` / `README.en.md` | 简介、特性、技术栈、快速开始、目录结构、文档索引、贡献入口、致谢、许可证 | 启动方式、端口、环境要求、功能清单变化时 |
+| `CONTRIBUTING.md` | 开发环境、分支与提交规范、测试要求、PR 流程、文档要求 | 协作流程或规范变化时 |
+| `docs/architecture.md` | 模块划分、后端分层、中间件链、鉴权流程、请求生命周期 | 分层 / 中间件 / 鉴权逻辑变化时 |
+| `docs/backend.md` | 后端约定 + 新增模块步骤（api→controller→service→logic→dao→种子→API 同步） | 目录约定、生成命令变化，或新增模块时 |
+| `docs/frontend.md` | Vben 裁剪说明、目录约定、新增页面 / 菜单 / 权限码步骤、请求与错误提示约定 | 前端约定、目录、Vben 基线变化时 |
+| `docs/configuration.md` | `config.yaml` 字段、环境变量、MySQL/SQLite、Redis、JWT、CORS | 配置项增删改时 |
+| `docs/database.md` | 表结构、字段说明、Mermaid 关系图 | 表 / 字段变更时 |
+| `docs/permissions.md` | RBAC 模型、内置角色、完整权限码清单 | 菜单 / 权限码 / 角色变化时 |
+| `docs/development.md` | 本地环境（Go 1.25、Node、pnpm）、启动、测试、`gf` 生成命令、常见问题 | 命令 / 脚本 / 工具链变化时 |
+| `docs/deployment.md` | docker compose、生产环境变量、Nginx 反代、升级与备份 | 部署方式变化时 |
+| `docs/roadmap.md` | 里程碑与 MVP 后计划 | 里程碑调整时 |
+| `CHANGELOG.md` | Keep a Changelog 格式；`Unreleased` 段随每次变更更新，发版时归档；起始版本 `0.1.0` | 每个 PR / 每次发版 |
+| `web/README.md` | Vben 派生声明、裁剪与修改清单、上游同步方法、许可证位置（§9） | 裁剪 / 升级 Vben 时 |
+| `THIRD_PARTY_NOTICES.md` | 第三方许可与版权声明（§9） | 依赖增删时 |
+
+### 10.3 提交与 PR 规则
+
+- **提交规范**：Conventional Commits，`<type>(<scope>): <说明>`；type 取 `feat|fix|docs|refactor|test|chore|ci`，scope 取 `server`、`web`、`docs`、`ci`、`deploy` 等
+- **PR 模板**（`.github/PULL_REQUEST_TEMPLATE.md`）checklist 必含：
+  - 相关测试已通过（写明命令）
+  - **文档已同步更新**（列出更新的文档路径）
+  - `CHANGELOG.md` 的 `Unreleased` 段已更新
+  - 无第三方项目的名称/文案/复制代码（§1.1）
+- 涉及接口 / 权限码 / 表结构的 PR，必须在同一 PR 更新 `docs/permissions.md`、`docs/database.md` 或接口总览
+- Issue 模板：bug 报告（版本、复现步骤、期望/实际）与功能请求（场景、方案）
+
+### 10.4 阶段文档 Gate（对应 §7）
+
+每个阶段收尾必须满足，缺一不得进入下一阶段：
+
+- 该阶段对应的文档清单（§7 表格第 3 列）全部更新并随代码一起提交
+- `CHANGELOG.md` 的 `Unreleased` 段已记录本阶段变更
+- 文档中的每条命令、示例均实际执行验证通过（不允许写入未验证的命令或输出）
+
+### 10.5 文档校验（CI）
+
+- `docs-check` 任务：运行 `scripts/check-docs.mjs`，校验以下内容的 Markdown 相对链接有效性、必需文档存在且非空：
+  - `README.md`、`README.en.md`、`CONTRIBUTING.md`、`CHANGELOG.md`
+  - `docs/*.md`
+- 检查 `docs/permissions.md` 中的权限码与 `server/manifest/sql/*.sql` 种子中的权限码一致（同一脚本中的简单集合比对）
+- 文档检查失败即阻断合并
