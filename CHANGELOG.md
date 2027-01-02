@@ -26,6 +26,7 @@
 - 前端 CI `web` job（Node 24 + pnpm 10.33.4：`install --frozen-lockfile`、`check:type`、`build:ele`）、`Makefile license-check` 增加 `web/LICENSE`/`web/README.md` 校验、`THIRD_PARTY_NOTICES.md` 补充 npm 依赖与 Go bcrypt 依赖说明
 - 前端端到端冒烟：Playwright 真实浏览器覆盖登录、首页统计与用户/角色/菜单/接口/字典/文章六组 CRUD/分配/同步，全部通过且无控制台错误与 500
 - 前端构建安全基线：移除生产 HTML 的第三方统计脚本与 `window` 运行时配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录/刷新请求启用 `withCredentials: true`；删除上游演示路由、About/Profile 页面、demos 语言包与个人中心入口模板
+- 阶段 5 自动化验收：新增 `server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole`，以真实 HTTP + 临时 SQLite 固定设计 §6.4 第 5 步只读角色场景（绑定 `System`/`SystemUser` 菜单、`SystemUserList` 只读按钮与 `GET /api/v1/system/users` API；`/auth/codes` 仅 `system:user:list`、`/menu/all` 仅用户管理、列表 200、写接口与未授权接口 403/40300 且不落库）
 
 ### Changed
 
@@ -33,6 +34,7 @@
 - 更新 `docs/development.md`、`docs/configuration.md`、`docs/architecture.md`、`docs/database.md`、`docs/permissions.md` 与 README 中英文的阶段 3 现状、默认管理员、种子与冒烟说明
 - 清理已删除应用的 `pnpm-workspace.yaml` catalog 与 `pnpm-lock.yaml` 残留（ant-design-vue/antdv-next/naive-ui/tdesign-vue-next/secure-ls/vitepress 等）；`AGENTS.md`/`CONTRIBUTING.md` 与 `docs/frontend.md`/设计说明的 Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`，`check-docs` 增加版本文档一致性校验
 - 更新 `docs/frontend.md` 为已落地实况、`docs/extension.md` 补前端页面/API 实证与约定头、`docs/architecture.md`/`docs/roadmap.md`/`docs/development.md`/`docs/configuration.md`/设计说明与 README 同步阶段 4 现状；Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`
+- 阶段 5 文档校对：`docs/configuration.md` 配置行为标题统一为「运行时配置行为」并补充前端标题/命名空间变量；`docs/development.md` 说明 `go test ./...` 含只读角色验收测试；设计说明补阶段 5 第 5 步落地与状态；`docs/roadmap.md` 标注阶段 5 验收进度、部署模板与文档定稿继续留阶段 6
 
 ### Fixed
 

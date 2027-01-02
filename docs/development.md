@@ -46,6 +46,8 @@ BASE_URL=http://127.0.0.1:8000 ADMIN_USER=admin ADMIN_PASS=123456 bash server/ha
 
 脚本依赖 `bash`、`curl`，以及 `node`（优先）或 `python3`（回退）解析 JSON，不依赖 `jq`；依次验证登录、`/api/v1/auth/codes`、示例文章列表、创建并删除测试文章，任一步失败打印响应并以非零退出。
 
+后端 `go test ./...` 包含基于真实 HTTP 与临时 SQLite 的集成/验收测试，其中 `server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole` 覆盖设计文档 §6.4 第 5 步只读角色场景，无需预先启动后端或占用 8000 端口。
+
 前端不引入前端单测；页面验证通过 `pnpm check:type`、`pnpm build:ele` 与真实浏览器（Playwright）端到端冒烟完成，覆盖登录、首页统计、用户/角色/菜单/接口/字典/文章页面操作与控制台错误检查。
 
 ## 测试与检查

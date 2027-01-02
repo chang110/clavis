@@ -24,7 +24,7 @@
 
 > 启动 HTTP 服务前必须设置 `jwt.secret`（`config.yaml` 或 `GF_JWT_SECRET`），否则 `config.Load` 报错退出；`db:init` 不校验该密钥。
 
-## 阶段 3 相关配置行为
+## 运行时配置行为
 
 - `app.syncApiOnStart: true`（默认）：启动时由 `apiSyncPlugin` 在 GoFrame preBind 路由绑定完成后、开始监听前调用接口同步，扫描 `/api/v1` 分组已注册路由，只补充缺失的 `cl_api` 记录（不删除手工维护的记录），随后 `seed.EnsureDefaultRoleAPIBindings` 幂等补齐默认角色 API 绑定：`admin` 绑定全部 `cl_api`，`user` 绑定 8 条登录/只读接口（详见 [权限模型](./permissions.md)）；未发现业务路由或同步失败返回错误并阻止服务启动。设为 `false` 时跳过启动同步，仍可手动调用 `POST /api/v1/system/apis/sync`。未登记 `cl_api` 的受保护接口默认拒绝（40300，fail-closed），关闭启动同步后需先手动同步并绑定角色再开放接口，否则普通角色访问会返回 403。
 - `db:init` 不依赖 `jwt.secret`、`redis.address` 等运行时配置；种子写入内置角色、菜单/按钮权限码、字典、默认管理员 `admin / 123456` 与三篇示例文章，可重复执行。
@@ -56,6 +56,8 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 | `VITE_PORT` | `web/apps/web-ele/.env.development` | `5777` | 开发端口 |
 | `VITE_BASE` | `web/apps/web-ele/.env.development` / `.env.production` | `/` | 静态资源基础路径 |
 | `VITE_ROUTER_HISTORY` | `web/apps/web-ele/.env.production` | `hash` | 生产路由模式（hash 模式无需服务端 history 回退） |
+| `VITE_APP_TITLE` | `web/apps/web-ele/.env` / `.env.development` / `.env.production` | `Clavis` | 应用标题（HTML title 与登录页） |
+| `VITE_APP_NAMESPACE` | `web/apps/web-ele/.env` / `.env.development` / `.env.production` | `clavis-web-ele` | 本地存储与缓存命名空间前缀 |
 
 开发代理：`web/apps/web-ele/vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`（`changeOrigin: true`、`ws: true`），不读取环境变量；后端修改监听地址/端口时需同步修改代理目标。前端环境要求 Node `^22.18.0 || ^24.0.0`、pnpm `10.33.4`（`web/package.json` 的 `packageManager`，可用 corepack 或 `npx -y pnpm@10.33.4`）。开发/检查/构建命令见 [前端开发指南](./frontend.md)。
 
