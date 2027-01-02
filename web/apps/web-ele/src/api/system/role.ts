@@ -32,6 +32,14 @@ export namespace RoleApi {
     total: number;
   }
 
+  export interface MenuBinding {
+    menuIds: number[];
+  }
+
+  export interface ApiBinding {
+    apiIds: number[];
+  }
+
   export interface SaveParams {
     code: string;
     name: string;
@@ -62,17 +70,17 @@ export async function deleteRoleApi(id: number) {
 }
 
 export async function getRoleMenusApi(id: number) {
-  return requestClient.get<number[]>(`/system/roles/${id}/menus`);
+  return requestClient.get<RoleApi.MenuBinding>(`/system/roles/${id}/menus`);
 }
 
 export async function updateRoleMenusApi(id: number, menuIds: number[]) {
-  return requestClient.put<number[]>(`/system/roles/${id}/menus`, { menuIds });
+  return requestClient.put<Record<string, never>>(`/system/roles/${id}/menus`, { menuIds });
 }
 
 export async function getRoleApisApi(id: number) {
-  return requestClient.get<number[]>(`/system/roles/${id}/apis`);
+  return requestClient.get<RoleApi.ApiBinding>(`/system/roles/${id}/apis`);
 }
 
 export async function updateRoleApisApi(id: number, apiIds: number[]) {
-  return requestClient.put<number[]>(`/system/roles/${id}/apis`, { apiIds });
+  return requestClient.put<Record<string, never>>(`/system/roles/${id}/apis`, { apiIds });
 }

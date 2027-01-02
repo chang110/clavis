@@ -243,13 +243,13 @@ async function openMenuDialog(row: RoleApi.RoleItem) {
   menuDialogVisible.value = true;
   menuLoading.value = true;
   try {
-    const [tree, checkedIds] = await Promise.all([
+    const [tree, binding] = await Promise.all([
       getMenuListApi({}),
       getRoleMenusApi(row.id),
     ]);
     menuOptions.value = tree;
     await nextTick();
-    menuTreeRef.value?.setCheckedKeys(checkedIds);
+    menuTreeRef.value?.setCheckedKeys(binding.menuIds ?? []);
   } catch {
     menuDialogVisible.value = false;
   } finally {
@@ -296,12 +296,12 @@ async function openApiDialog(row: RoleApi.RoleItem) {
   apiDialogVisible.value = true;
   apiLoading.value = true;
   try {
-    const [allApis, selectedIds] = await Promise.all([
+    const [allApis, binding] = await Promise.all([
       fetchAllApis(),
       getRoleApisApi(row.id),
     ]);
     apiRows.value = allApis;
-    const selectedSet = new Set(selectedIds);
+    const selectedSet = new Set(binding.apiIds ?? []);
     await nextTick();
     for (const api of allApis) {
       if (selectedSet.has(api.id)) {
