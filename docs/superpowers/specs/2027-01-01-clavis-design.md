@@ -371,6 +371,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 - 删除 `src/views/demos`、`src/router/routes/modules/vben.ts`（上游演示路由）、`src/views/_core/about`、`src/views/_core/profile` 与 demos 语言包等演示/个人中心残留
 - 安全基线（阶段 4 已落地）：生产构建移除第三方统计脚本与运行时 `window` 配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录与刷新请求均设置 `withCredentials: true`
 - 国际化（阶段 4 修复）：`apps/web-ele/src/locales/langs/{zh-CN,en-US}/` 增加 `menu.json`、`page.json` 等语言包，页面/布局/表头/按钮/弹窗/校验/提示统一 `$t(...)`；`api/core/menu.ts` 的 `MENU_TITLE_KEYS` 映射内置菜单标题；修正 `packages/@core/preferences/src/preferences.ts` 合并顺序为「显式 overrides > 本地缓存 > 默认值」，语言、主题等偏好刷新与直达 URL 后保留
+- 偏好设置（按上游最新 `main` 同步）：顶栏齿轮打开 Vben 偏好设置抽屉（外观/布局/快捷键/通用），支持小部件位置（顶栏/用户下拉窗/不显示）与拖拽排序、顶栏/下拉窗锁屏与退出登录、标签页风格、全局 `Esc` 关闭弹窗/抽屉（默认关闭）、侧边栏按钮状态同步、复制/重置偏好与清空缓存退出登录；偏好实时预览并持久化到本地存储
 
 ### 5.2 API 层
 

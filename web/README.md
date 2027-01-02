@@ -30,7 +30,7 @@
 - `apps/web-ele/src/views/`：登录页、首页、用户、角色、菜单、接口、字典、文章页面（管理页与首页实现见上）
 - 安全清理：移除生产 HTML 第三方统计脚本、运行时配置注入（extraAppConfig / `_app.config.js`）与 `SecureLS`（Pinia 持久化改用 `localStorage`）；登录页与布局删除上游模板/演示通知/品牌链接/个人中心入口；`pnpm-workspace.yaml` 与 lockfile 清理已删除应用和依赖残留
 - 国际化：新增 `apps/web-ele/src/locales/langs/{zh-CN,en-US}/{menu,page}.json`，页面/布局/表头/按钮/弹窗/校验/提示使用 `$t(...)`；`api/core/menu.ts` 的 `MENU_TITLE_KEYS` 本地化内置菜单标题（自定义菜单显示原名）；修正 `packages/@core/preferences/src/preferences.ts` 初始化合并顺序（显式 overrides > 本地缓存 > 默认值）使语言/主题等偏好在刷新与直达 URL 后保留
-- 偏好设置：回移上游修复 `packages/effects/layouts/src/widgets/preferences/preferences-button.vue`（v5.7.0 自定义插槽按钮未绑定点击，导致顶栏齿轮按钮无反应），打开 Vben 偏好设置抽屉并补充 `aria-label`
+- 偏好设置（按上游最新 `main` 同步，v5.7.0 tag 之后的偏好能力）：`packages/effects/layouts/src/widgets/preferences/`（按钮点击打开抽屉、小部件位置与拖拽排序 `widget.vue`/`draggable-list.vue`、侧边栏按钮状态 `sidebar-buttons.ts`/`sidebar.vue`、Esc 关闭窗口快捷键 `shortcut-keys/global.vue`、重置/清空缓存适配）；`packages/@core/preferences`（`widget` 位置与 `order`、`shortcutKeys.globalEscape`、`mergeWithArrayOverride` 与数组脏数据清理、`resetPreferences({ preserveLocale })`、`diffStrict`）；`packages/@core/base/shared/src/utils/diff.ts`（`diffStrict`）；`packages/@core/ui-kit/popup-ui`（`@vben-core/preferences` 依赖、弹窗/抽屉/提示框 Esc 关闭与 `escapeKeyClose`、`globalEscapeShortcutKey` 实时同步）；`packages/effects/layouts`（顶栏/用户下拉窗按位置与顺序渲染小部件、锁屏与退出登录入口、`change-app-locale.ts`、语言/全局搜索/时区/通知组件适配）；`packages/locales`（偏好/通用文案）；`packages/effects/layouts/package.json` 增加 `sortablejs` / `@types/sortablejs` 并更新 `pnpm-lock.yaml`
 - 同步更新根文档、`CHANGELOG.md`、`docs/frontend.md` 与 CI
 
 ## 同步上游

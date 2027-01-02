@@ -55,6 +55,8 @@ const handleMakeAll = () => {
 const handleClear = () => {
   emit('clear');
 };
+
+defineExpose({ toggle });
 </script>
 <template>
   <VbenPopover v-model:open="open" content-class="relative right-2 w-90 p-0">

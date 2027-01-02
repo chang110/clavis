@@ -32,6 +32,8 @@ export type AlertProps = {
   containerClass?: string;
   /** 弹窗提示内容 */
   content: Component | string;
+  /** 是否允许按 Esc 关闭 */
+  escapeKeyClose?: boolean;
   /** 弹窗内容的额外样式 */
   contentClass?: string;
   /** 执行beforeClose回调期间，在内容区域显示一个loading遮罩*/

@@ -18,10 +18,11 @@ import type { SegmentedItem } from '@vben-core/shadcn-ui';
 import { computed, ref } from 'vue';
 
 import { Copy, Pin, PinOff, RotateCw } from '@vben/icons';
-import { $t, loadLocaleMessages } from '@vben/locales';
+import { $t } from '@vben/locales';
 import {
   clearCache,
   preferences,
+  preferencesManager,
   resetPreferences,
   updateCustomPreferences,
   usePreferences,
@@ -37,6 +38,7 @@ import { globalShareState } from '@vben-core/shared/global-state';
 
 import { useClipboard } from '@vueuse/core';
 
+import { changeAppLocale } from '../change-app-locale';
 import {
   Animation,
   Block,
@@ -166,20 +168,51 @@ const shortcutKeysGlobalSearch = defineModel<boolean>(
 const shortcutKeysGlobalLogout = defineModel<boolean>(
   'shortcutKeysGlobalLogout',
 );
+const shortcutKeysGlobalEscape = defineModel<boolean>(
+  'shortcutKeysGlobalEscape',
+);
 
 const shortcutKeysGlobalLockScreen = defineModel<boolean>(
   'shortcutKeysGlobalLockScreen',
 );
 
-const widgetGlobalSearch = defineModel<boolean>('widgetGlobalSearch');
-const widgetFullscreen = defineModel<boolean>('widgetFullscreen');
-const widgetLanguageToggle = defineModel<boolean>('widgetLanguageToggle');
-const widgetNotification = defineModel<boolean>('widgetNotification');
-const widgetThemeToggle = defineModel<boolean>('widgetThemeToggle');
-const widgetSidebarToggle = defineModel<boolean>('widgetSidebarToggle');
-const widgetLockScreen = defineModel<boolean>('widgetLockScreen');
-const widgetRefresh = defineModel<boolean>('widgetRefresh');
-const widgetTimezone = defineModel<boolean>('widgetTimezone');
+const widgetGlobalSearchButtonPosition = defineModel<string | undefined>(
+  'widgetGlobalSearchButtonPosition',
+  { default: undefined },
+);
+const widgetFullscreenButtonPosition = defineModel<string | undefined>(
+  'widgetFullscreenButtonPosition',
+  { default: undefined },
+);
+const widgetLanguageToggleButtonPosition = defineModel<string | undefined>(
+  'widgetLanguageToggleButtonPosition',
+  { default: undefined },
+);
+const widgetNotificationButtonPosition = defineModel<string | undefined>(
+  'widgetNotificationButtonPosition',
+  { default: undefined },
+);
+const widgetThemeToggleButtonPosition = defineModel<string | undefined>(
+  'widgetThemeToggleButtonPosition',
+  { default: undefined },
+);
+const widgetLockScreenButtonPosition = defineModel<string | undefined>(
+  'widgetLockScreenButtonPosition',
+  { default: undefined },
+);
+const widgetLogoutButtonPosition = defineModel<string | undefined>(
+  'widgetLogoutButtonPosition',
+  { default: undefined },
+);
+const widgetOrder = defineModel<string[]>('widgetOrder', { required: true });
+const widgetRefreshButtonPosition = defineModel<string | undefined>(
+  'widgetRefreshButtonPosition',
+  { default: undefined },
+);
+const widgetTimezoneButtonPosition = defineModel<string | undefined>(
+  'widgetTimezoneButtonPosition',
+  { default: undefined },
+);
 
 const {
   customPreferences,
@@ -284,7 +317,7 @@ async function handleCopy() {
 }
 
 async function handleClearCache() {
-  await resetPreferences();
+  await resetPreferences({ preserveLocale: true });
   await clearCache();
   emit('clearPreferencesAndLogout');
 }
@@ -293,8 +326,11 @@ async function handleReset() {
   if (!mergedDiffPreference.value) {
     return;
   }
-  await resetPreferences();
-  await loadLocaleMessages(preferences.app.locale);
+  const initialLocale =
+    preferencesManager.getInitialPreferences().app.locale;
+  if (await changeAppLocale(initialLocale)) {
+    await resetPreferences({ preserveLocale: true });
+  }
 }
 
 function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
@@ -480,15 +516,34 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
                 v-model:app-preferences-button-position="
                   appPreferencesButtonPosition
                 "
-                v-model:widget-fullscreen="widgetFullscreen"
-                v-model:widget-global-search="widgetGlobalSearch"
-                v-model:widget-language-toggle="widgetLanguageToggle"
-                v-model:widget-lock-screen="widgetLockScreen"
-                v-model:widget-notification="widgetNotification"
-                v-model:widget-refresh="widgetRefresh"
-                v-model:widget-sidebar-toggle="widgetSidebarToggle"
-                v-model:widget-theme-toggle="widgetThemeToggle"
-                v-model:widget-timezone="widgetTimezone"
+                v-model:widget-fullscreen-button-position="
+                  widgetFullscreenButtonPosition
+                "
+                v-model:widget-global-search-button-position="
+                  widgetGlobalSearchButtonPosition
+                "
+                v-model:widget-language-toggle-button-position="
+                  widgetLanguageToggleButtonPosition
+                "
+                v-model:widget-lock-screen-button-position="
+                  widgetLockScreenButtonPosition
+                "
+                v-model:widget-logout-button-position="
+                  widgetLogoutButtonPosition
+                "
+                v-model:widget-order="widgetOrder"
+                v-model:widget-notification-button-position="
+                  widgetNotificationButtonPosition
+                "
+                v-model:widget-refresh-button-position="
+                  widgetRefreshButtonPosition
+                "
+                v-model:widget-theme-toggle-button-position="
+                  widgetThemeToggleButtonPosition
+                "
+                v-model:widget-timezone-button-position="
+                  widgetTimezoneButtonPosition
+                "
               />
             </Block>
             <Block :title="$t('preferences.footer.title')">
@@ -520,6 +575,7 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
                 v-model:shortcut-keys-global-search="shortcutKeysGlobalSearch"
                 v-model:shortcut-keys-lock-screen="shortcutKeysGlobalLockScreen"
                 v-model:shortcut-keys-logout="shortcutKeysGlobalLogout"
+                v-model:shortcut-keys-escape="shortcutKeysGlobalEscape"
               />
             </Block>
           </template>

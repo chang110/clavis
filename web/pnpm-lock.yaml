@@ -1151,6 +1151,9 @@ importers:
       '@vben-core/icons':
         specifier: workspace:*
         version: link:../../base/icons
+      '@vben-core/preferences':
+        specifier: workspace:*
+        version: link:../../preferences
       '@vben-core/shadcn-ui':
         specifier: workspace:*
         version: link:../shadcn-ui
@@ -1364,6 +1367,9 @@ importers:
 
   packages/effects/layouts:
     dependencies:
+      '@types/sortablejs':
+        specifier: 'catalog:'
+        version: 1.15.9
       '@vben-core/composables':
         specifier: workspace:*
         version: link:../../@core/composables
@@ -1418,6 +1424,9 @@ importers:
       '@vueuse/core':
         specifier: 'catalog:'
         version: 14.3.0(vue@3.5.34(typescript@6.0.3))
+      sortablejs:
+        specifier: 'catalog:'
+        version: 1.15.7
       vue:
         specifier: ^3.5.34
         version: 3.5.34(typescript@6.0.3)

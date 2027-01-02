@@ -188,7 +188,10 @@ function interactOutside(e: Event) {
 function escapeKeyDown(e: KeyboardEvent) {
   if (!closeOnPressEscape.value || submitting.value) {
     e.preventDefault();
+    return;
   }
+  e.preventDefault();
+  props.modalApi?.close();
 }
 
 function handleOpenAutoFocus(e: Event) {

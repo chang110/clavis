@@ -121,7 +121,10 @@ function interactOutside(e: Event) {
 function escapeKeyDown(e: KeyboardEvent) {
   if (!closeOnPressEscape.value || submitting.value) {
     e.preventDefault();
+    return;
   }
+  e.preventDefault();
+  props.drawerApi?.close();
 }
 // pointer-down-outside
 function pointerDownOutside(e: Event) {

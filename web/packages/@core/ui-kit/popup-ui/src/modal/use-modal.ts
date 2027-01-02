@@ -8,14 +8,18 @@ import {
   provide,
   reactive,
   ref,
+  watch,
 } from 'vue';
 
+import { usePreferences } from '@vben-core/preferences';
 import { useStore } from '@vben-core/shared/store';
 
 import { ModalApi } from './modal-api';
 import VbenModal from './modal.vue';
 
 const USER_MODAL_INJECT_KEY = Symbol('VBEN_MODAL_INJECT');
+
+const { globalEscapeShortcutKey } = usePreferences();
 
 const DEFAULT_MODAL_PROPS: Partial<ModalProps> = {};
 
@@ -83,6 +87,7 @@ export function useVbenModal<TParentModalProps extends ModalProps = ModalProps>(
   }
 
   const mergedOptions = {
+    closeOnPressEscape: globalEscapeShortcutKey.value,
     ...DEFAULT_MODAL_PROPS,
     ...injectData.options,
     ...options,
@@ -103,6 +108,10 @@ export function useVbenModal<TParentModalProps extends ModalProps = ModalProps>(
   };
 
   const api = new ModalApi(mergedOptions);
+
+  watch(globalEscapeShortcutKey, (val) => {
+    api.setState({ closeOnPressEscape: val });
+  });
 
   const extendedApi: ExtendedModalApi = api as never;
 

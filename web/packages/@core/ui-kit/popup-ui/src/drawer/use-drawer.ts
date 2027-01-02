@@ -12,14 +12,18 @@ import {
   provide,
   reactive,
   ref,
+  watch,
 } from 'vue';
 
+import { usePreferences } from '@vben-core/preferences';
 import { useStore } from '@vben-core/shared/store';
 
 import { DrawerApi } from './drawer-api';
 import VbenDrawer from './drawer.vue';
 
 const USER_DRAWER_INJECT_KEY = Symbol('VBEN_DRAWER_INJECT');
+
+const { globalEscapeShortcutKey } = usePreferences();
 
 const DEFAULT_DRAWER_PROPS: Partial<DrawerProps> = {};
 
@@ -77,6 +81,7 @@ export function useVbenDrawer<
   const injectData = inject<any>(USER_DRAWER_INJECT_KEY, {});
 
   const mergedOptions = {
+    closeOnPressEscape: globalEscapeShortcutKey.value,
     ...DEFAULT_DRAWER_PROPS,
     ...injectData.options,
     ...options,
@@ -95,6 +100,10 @@ export function useVbenDrawer<
     }
   };
   const api = new DrawerApi(mergedOptions);
+
+  watch(globalEscapeShortcutKey, (val) => {
+    api.setState({ closeOnPressEscape: val });
+  });
 
   const extendedApi: ExtendedDrawerApi = api as never;
 

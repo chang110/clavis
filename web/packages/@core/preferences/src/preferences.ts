@@ -11,7 +11,7 @@ import type {
 import { markRaw, reactive, readonly, watch } from 'vue';
 
 import { StorageManager } from '@vben-core/shared/cache';
-import { isMacOs, merge } from '@vben-core/shared/utils';
+import { isMacOs, mergeWithArrayOverride } from '@vben-core/shared/utils';
 
 import {
   breakpointsTailwind,
@@ -125,7 +125,11 @@ class PreferenceManager {
     this.cache = new StorageManager({ prefix: namespace });
 
     // 合并初始偏好设置：前面的对象优先，后面的对象仅补齐缺失字段
-    this.initialPreferences = merge({}, overrides, defaultPreferences);
+    this.initialPreferences = mergeWithArrayOverride(
+      {},
+      overrides,
+      defaultPreferences,
+    );
     this.customPreferencesExtension = extension ?? null;
     this.initialCustomPreferences = this.resolveCustomPreferencesDefaults(
       this.customPreferencesExtension,
@@ -133,8 +137,11 @@ class PreferenceManager {
 
     // 加载缓存的偏好设置，并仅用缓存补齐初始化配置中未显式设置的字段
     const cachedPreferences = (await this.loadFromCache()) || {};
+    // 修复历史脏数据：早期版本用 defu(merge) 合并数组，导致 widget.order
+    // 在每次 updatePreferences 时被 concat 追加，膨胀到几十/上百条重复 key。
+    this.sanitizeCachedArray(cachedPreferences, 'widget', 'order');
     // 合并优先级：显式 overrides > 本地缓存 > 默认值，保证语言、主题等用户偏好刷新后保留
-    const mergedPreference = merge(
+    const mergedPreference = mergeWithArrayOverride(
       {},
       overrides,
       cachedPreferences,
@@ -146,7 +153,7 @@ class PreferenceManager {
 
     const cachedCustom = (await this.loadCustomFromCache()) || {};
     this.replaceCustomPreferences(
-      merge(
+      mergeWithArrayOverride(
         {},
         this.sanitizeCustomPreferences(cachedCustom),
         this.initialCustomPreferences,
@@ -166,16 +173,24 @@ class PreferenceManager {
   /**
    * 重置偏好设置到初始状态
    */
-  resetPreferences = async () => {
+  resetPreferences = async ({ preserveLocale = false } = {}) => {
     // 将状态重置为初始偏好设置
-    Object.assign(this.state, this.initialPreferences);
+    const initial = this.initialPreferences;
+    if (preserveLocale) {
+      Object.assign(this.state, {
+        ...initial,
+        app: { ...initial.app, locale: this.state.app.locale },
+      });
+    } else {
+      Object.assign(this.state, initial);
+    }
     this.replaceCustomPreferences(this.initialCustomPreferences);
-
-    // 保存偏好设置至缓存
-    await this.saveToCache();
 
     // 直接触发 UI 更新
     this.handleUpdates(this.state);
+
+    // 保存偏好设置至缓存
+    await this.saveToCache();
   };
 
   /**
@@ -196,7 +211,7 @@ class PreferenceManager {
     }
 
     this.replaceCustomPreferences(
-      merge({}, sanitizedUpdates, markRaw(this.customState)),
+      mergeWithArrayOverride({}, sanitizedUpdates, markRaw(this.customState)),
     );
     this.debouncedSave();
   };
@@ -207,7 +222,14 @@ class PreferenceManager {
    */
   updatePreferences = (updates: DeepPartial<Preferences>) => {
     // 深度合并更新内容和当前状态
-    const mergedState = merge({}, updates, markRaw(this.state));
+    // 注意：必须用 mergeWithArrayOverride 而不是 merge。
+    // defu(merge) 对数组的语义是 concat 追加，会导致 widget.order 等
+    // 数组字段在每次 updatePreferences 时被重复追加。
+    const mergedState = mergeWithArrayOverride(
+      {},
+      updates,
+      markRaw(this.state),
+    );
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新
@@ -216,6 +238,28 @@ class PreferenceManager {
     // 保存到缓存（fire-and-forget，通过 debounce 控制频率）
     this.debouncedSave();
   };
+
+  /**
+   * 清理缓存中膨胀的数组字段（保留首次出现的元素）
+   * 用于修复早期版本 defu 合并数组时 concat 追加导致的脏数据
+   */
+  private sanitizeCachedArray(
+    cached: Record<string, any>,
+    group: string,
+    field: string,
+  ) {
+    const node = cached?.[group]?.[field];
+    if (!Array.isArray(node) || node.length <= 1) return;
+    const seen = new Set<unknown>();
+    const deduped = node.filter((item) => {
+      if (seen.has(item)) return false;
+      seen.add(item);
+      return true;
+    });
+    if (deduped.length !== node.length) {
+      cached[group][field] = deduped;
+    }
+  }
 
   private cloneValue<T>(value: T): T {
     if (Array.isArray(value)) {
