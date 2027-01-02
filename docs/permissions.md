@@ -16,7 +16,7 @@
 
 ## 权限码清单
 
-> 阶段 3 落地后填写；当前为计划清单（与设计文档 §4.4 一致）。
+> 以下 27 个权限码由 `server/internal/bootstrap/seed/seed_system.go` 的菜单/按钮种子写入；`GET /auth/codes` 返回当前用户所有角色绑定菜单节点中非空 `permission` 的去重集合，与清单一致。
 
 ### 系统管理
 
@@ -59,8 +59,8 @@
 
 | 角色 code | 名称 | 说明 |
 |---|---|---|
-| `super_admin` | 超级管理员 | 内置，绕过全部权限校验 |
-| `admin` | 管理员 | 默认拥有系统管理权限（按种子绑定） |
-| `user` | 普通用户 | 仅示例模块只读/基础权限（按种子绑定） |
+| `super_admin` | 超级管理员 | 内置，绕过全部权限校验；种子绑定全部菜单与按钮 |
+| `admin` | 管理员 | 种子绑定全部菜单与按钮（默认拥有系统管理与示例模块权限） |
+| `user` | 普通用户 | 种子仅绑定 Dashboard（Dashboard、DashboardHome）与示例文章只读（Example、ExampleArticle、ExampleArticleList，权限 `example:article:list`） |
 
 种子管理员：`admin / 123456`（首次登录后修改）。

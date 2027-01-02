@@ -24,11 +24,11 @@ func setupPermissionDB(t *testing.T) context.Context {
 	if err != nil {
 		t.Fatalf("insert api: %v", err)
 	}
-	adminID, err := g.DB().Model("cl_role").Ctx(ctx).Data(g.Map{"code": "admin", "name": "管理员", "status": 1}).InsertAndGetId()
-	if err != nil {
-		t.Fatalf("insert admin role: %v", err)
+	adminRoleID, err := g.DB().Model("cl_role").Ctx(ctx).Where("code", consts.RoleAdmin).Value("id")
+	if err != nil || adminRoleID.Int64() == 0 {
+		t.Fatalf("find seeded admin role: %v", err)
 	}
-	if _, err := g.DB().Model("cl_role_api").Ctx(ctx).Data(g.Map{"role_id": adminID, "api_id": apiID}).Insert(); err != nil {
+	if _, err := g.DB().Model("cl_role_api").Ctx(ctx).Data(g.Map{"role_id": adminRoleID.Int64(), "api_id": apiID}).Insert(); err != nil {
 		t.Fatalf("bind admin api: %v", err)
 	}
 	disabledID, err := g.DB().Model("cl_role").Ctx(ctx).Data(g.Map{"code": "disabled", "name": "禁用角色", "status": 0}).InsertAndGetId()

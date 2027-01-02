@@ -8,6 +8,7 @@ require (
 	github.com/gogf/gf/contrib/nosql/redis/v2 v2.10.7
 	github.com/gogf/gf/v2 v2.10.7
 	github.com/golang-jwt/jwt/v5 v5.4.0
+	golang.org/x/crypto v0.38.0
 )
 
 require (
