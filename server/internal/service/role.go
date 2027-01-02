@@ -19,9 +19,9 @@ type (
 		Get(ctx context.Context, req *v1.RoleGetReq) (res *v1.RoleGetRes, err error)
 		// Create 校验编码唯一与名称必填后创建角色。
 		Create(ctx context.Context, req *v1.RoleCreateReq) (res *v1.RoleCreateRes, err error)
-		// Update 更新角色字段；禁止修改内置 super_admin 的 code，编码唯一忽略自身。
+		// Update 更新角色字段；禁止修改内置角色（super_admin/admin/user）的 code，禁止禁用 super_admin，编码唯一忽略自身。
 		Update(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.RoleUpdateRes, err error)
-		// Delete 拒绝删除内置 super_admin，并在事务中清理角色及用户/菜单/API 关联。
+		// Delete 拒绝删除内置角色（super_admin/admin/user），并在事务中清理角色及用户/菜单/API 关联。
 		Delete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.RoleDeleteRes, err error)
 		// GetMenus 返回角色已绑定的菜单 id（升序）；角色不存在时返回 40400。
 		GetMenus(ctx context.Context, req *v1.RoleMenusReq) (res *v1.RoleMenusRes, err error)

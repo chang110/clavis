@@ -56,6 +56,28 @@ type UserInfoReq struct {
 // UserInfoRes 是当前用户信息。
 type UserInfoRes = model.UserInfo
 
+// UpdateProfileReq 是 PUT /api/v1/user/profile 的请求。
+type UpdateProfileReq struct {
+	g.Meta   `path:"/user/profile" method:"put" tags:"Auth" summary:"更新个人资料"`
+	RealName string `json:"realName" v:"required|length:1,64#请输入昵称|昵称长度必须在1到64位之间" dc:"昵称"`
+	Avatar   string `json:"avatar" dc:"头像地址"`
+	Email    string `json:"email" dc:"邮箱"`
+	Phone    string `json:"phone" dc:"手机号"`
+}
+
+// UpdateProfileRes 是更新个人资料后的当前用户信息。
+type UpdateProfileRes = model.UserInfo
+
+// UpdatePasswordReq 是 PUT /api/v1/user/password 的请求。
+type UpdatePasswordReq struct {
+	g.Meta      `path:"/user/password" method:"put" tags:"Auth" summary:"修改当前用户密码"`
+	OldPassword string `json:"oldPassword" v:"required#请输入原密码" dc:"原密码"`
+	NewPassword string `json:"newPassword" v:"required|length:6,64#请输入新密码|密码长度必须在6到64位之间" dc:"新密码"`
+}
+
+// UpdatePasswordRes 是修改密码响应（{}）。
+type UpdatePasswordRes = model.Empty
+
 // MenuAllReq 是 GET /api/v1/menu/all 的请求。
 type MenuAllReq struct {
 	g.Meta `path:"/menu/all" method:"get" tags:"Auth" summary:"当前用户菜单路由树"`

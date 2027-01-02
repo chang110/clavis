@@ -13,13 +13,16 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
 	v1 "github.com/chang110/clavis/api/auth/v1"
@@ -35,6 +38,8 @@ const (
 	refreshCookiePath = "/api/v1/auth"
 	defaultHomePath   = "/dashboard/index"
 )
+
+var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 type sAuth struct {
 	tokens        *jwt.Manager
@@ -270,14 +275,103 @@ func (s *sAuth) UserInfo(ctx context.Context, req *v1.UserInfoReq) (res *v1.User
 		return nil, err
 	}
 	return &model.UserInfo{
-		UserId:   record["id"].Int64(),
-		Username: record["username"].String(),
-		RealName: record["nickname"].String(),
-		Avatar:   record["avatar"].String(),
-		Roles:    roles,
-		Desc:     record["remark"].String(),
-		HomePath: homePath,
+		UserId:    record["id"].Int64(),
+		Username:  record["username"].String(),
+		RealName:  record["nickname"].String(),
+		Avatar:    record["avatar"].String(),
+		Email:     record["email"].String(),
+		Phone:     record["phone"].String(),
+		Roles:     roles,
+		Desc:      record["remark"].String(),
+		HomePath:  homePath,
+		CreatedAt: record["created_at"].GTime(),
 	}, nil
+}
+
+// UpdateProfile 更新当前登录用户自己的昵称、头像、邮箱与手机号，返回最新用户信息。
+func (s *sAuth) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (res *v1.UpdateProfileRes, err error) {
+	user := model.UserFromCtx(ctx)
+	if user == nil {
+		return nil, gerror.NewCode(consts.CodeUnauthorized, "请先登录")
+	}
+	realName := strings.TrimSpace(req.RealName)
+	if n := utf8.RuneCountInString(realName); n < 1 || n > 64 {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "昵称长度必须在1到64位之间")
+	}
+	avatar := strings.TrimSpace(req.Avatar)
+	if utf8.RuneCountInString(avatar) > 255 {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "头像地址长度不能超过255位")
+	}
+	email := strings.TrimSpace(req.Email)
+	if utf8.RuneCountInString(email) > 128 {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "邮箱长度不能超过128位")
+	}
+	if email != "" && !emailPattern.MatchString(email) {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "邮箱格式不正确")
+	}
+	phone := strings.TrimSpace(req.Phone)
+	if utf8.RuneCountInString(phone) > 32 {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "手机号长度不能超过32位")
+	}
+	result, err := g.DB().Model("cl_user").Ctx(ctx).Data(g.Map{
+		"nickname":   realName,
+		"avatar":     avatar,
+		"email":      email,
+		"phone":      phone,
+		"updated_at": gtime.Now(),
+	}).Where("id", user.Uid).WhereNull("deleted_at").Update()
+	if err != nil {
+		return nil, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if affected == 0 {
+		return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已失效，请重新登录")
+	}
+	return s.UserInfo(ctx, &v1.UserInfoReq{})
+}
+
+// UpdatePassword 校验原密码后更新当前登录用户的密码。
+func (s *sAuth) UpdatePassword(ctx context.Context, req *v1.UpdatePasswordReq) (res *v1.UpdatePasswordRes, err error) {
+	user := model.UserFromCtx(ctx)
+	if user == nil {
+		return nil, gerror.NewCode(consts.CodeUnauthorized, "请先登录")
+	}
+	record, err := g.DB().Model("cl_user").Ctx(ctx).
+		Where("id", user.Uid).
+		WhereNull("deleted_at").
+		One()
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已失效，请重新登录")
+		}
+		return nil, err
+	}
+	if record.IsEmpty() || record["status"].Int() != 1 {
+		return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已失效，请重新登录")
+	}
+	if bcrypt.CompareHashAndPassword([]byte(record["password"].String()), []byte(req.OldPassword)) != nil {
+		return nil, gerror.NewCode(consts.CodeBusiness, "原密码错误")
+	}
+	if req.NewPassword == req.OldPassword {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "新密码不能与原密码相同")
+	}
+	if n := utf8.RuneCountInString(req.NewPassword); n < 6 || n > 64 {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "密码长度必须在6到64位之间")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := g.DB().Model("cl_user").Ctx(ctx).Data(g.Map{
+		"password":   string(hash),
+		"updated_at": gtime.Now(),
+	}).Where("id", user.Uid).WhereNull("deleted_at").Update(); err != nil {
+		return nil, err
+	}
+	return &model.Empty{}, nil
 }
 
 // MenuAll 按当前用户启用角色绑定的菜单并集构造 Vben 后端路由树（不包含 button 节点）。

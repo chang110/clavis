@@ -6,7 +6,7 @@
 - 三个内置角色（`super_admin`、`admin`、`user`）均不可删除、不可修改 `code`，且 `super_admin` 不可禁用；`super_admin` 绕过权限判定（基于实时状态），内置管理员账号 `admin` 不可删除、不可禁用，也不可移除其 `super_admin` 角色
 - 实时授权：每次受保护请求由 Auth 中间件实时校验 `cl_user`（未软删且 `status=1`）并从 `cl_user_role` JOIN `cl_role(status=1)` 加载启用角色；access token 的 `roles` claims 不作为授权依据，禁用/软删用户或角色变更立即生效
 - 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取实时启用角色绑定的 API 集合，命中放行；未登记 `cl_api` 的受保护接口默认拒绝（fail-closed，`40300`），仅 `loginOnlyRoutes` 白名单与 `super_admin` 例外；未命中返回 `40300`（HTTP 403）。`super_admin` 直接放行
-- 登录即可白名单 `loginOnlyRoutes`（`internal/middleware/permission.go`，精确匹配 method + 完整路由模板）：`GET /api/v1/auth/codes`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`；未列入白名单且未登记 `cl_api` 的受保护接口默认返回 `40300`
+- 登录即可白名单 `loginOnlyRoutes`（`internal/middleware/permission.go`，精确匹配 method + 完整路由模板）：`GET /api/v1/auth/codes`、`GET /api/v1/user/info`、`PUT /api/v1/user/profile`、`PUT /api/v1/user/password`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`；未列入白名单且未登记 `cl_api` 的受保护接口默认返回 `40300`
 - 登出接口 `POST /api/v1/auth/logout` 为公开接口（不在 `loginOnlyRoutes` 中）：携带 refresh Cookie 即可撤销 refresh 并清除 Cookie，可解析的 access token 一并吊销；因此 access token 失效时仍能完成服务端清理
 - 按钮权限：`GET /auth/codes` 返回当前用户所有菜单节点的 `permission`（去重），前端用 `v-access:code` 控制按钮显示
 

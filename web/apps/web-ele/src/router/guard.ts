@@ -65,6 +65,14 @@ function setupAccessGuard(router: Router) {
             preferences.app.defaultHomePath,
         );
       }
+      // 个人中心属于核心路由但需要登录后访问
+      if (to.name === 'Profile' && !accessStore.accessToken) {
+        return {
+          path: LOGIN_PATH,
+          query: { redirect: encodeURIComponent(to.fullPath) },
+          replace: true,
+        };
+      }
       return true;
     }
 

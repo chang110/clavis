@@ -66,6 +66,8 @@ func currentBusinessRoutes() []apiRouteKey {
 		{http.MethodPost, "/api/v1/auth/logout"},
 		{http.MethodGet, "/api/v1/auth/codes"},
 		{http.MethodGet, "/api/v1/user/info"},
+		{http.MethodPut, "/api/v1/user/profile"},
+		{http.MethodPut, "/api/v1/user/password"},
 		{http.MethodGet, "/api/v1/menu/all"},
 		{http.MethodGet, "/api/v1/system/users"},
 		{http.MethodPost, "/api/v1/system/users"},

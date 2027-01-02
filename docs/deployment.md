@@ -84,7 +84,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile red
 ## 首次启动、初始化与默认账号
 
 - `server` 容器的启动命令是 `/app/clavis db:init && exec /app/clavis`：每次启动先执行幂等 DDL 与种子（第二次执行不会重复数据），再启动 HTTP 服务；`db:init` 失败会退出容器，不会带病监听。
-- `app.syncApiOnStart=true`（默认）会在路由绑定完成后、监听前补齐 `cl_api` 缺失路由（当前版本 47 条）并确保默认角色 API 绑定；同步失败阻止启动。
+- `app.syncApiOnStart=true`（默认）会在路由绑定完成后、监听前补齐 `cl_api` 缺失路由（当前版本 49 条）并确保默认角色 API 绑定；同步失败阻止启动。
 - 内置角色：`super_admin`、`admin`、`user`；默认管理员 `admin / 123456` 仅用于首次登录。请在后台修改密码，并禁止在生产保留默认口令。
 - MySQL 的 DDL 自动提交、无法整体回滚；若 `db:init` 中途失败，修复连接/权限/磁盘等问题后重启容器即可幂等重跑。
 

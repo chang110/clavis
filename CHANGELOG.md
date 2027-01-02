@@ -6,6 +6,7 @@
 
 ### Added
 
+- 个人中心：用户下拉菜单新增「个人中心」入口与 `/profile` 核心路由（登录后可访问，未登录跳转登录页），页面采用 Vben `Profile` 布局，含基本设置（昵称/邮箱/手机号/头像，用户名与注册时间只读）、安全设置（密码/手机/邮箱绑定状态）与修改密码（校验原密码、新密码长度与两次输入一致），更新后同步用户 store；后端新增 `PUT /api/v1/user/profile`、`PUT /api/v1/user/password`（均登录即可访问），`GET /api/v1/user/info` 补充 `email`/`phone`/`createdAt` 字段，并补充集成测试
 - 前端页面统一复刻 Vben 官方演示站风格：用户/角色/菜单/接口/字典/文章页改为 `Page` + `useVbenVxeGrid`（搜索表单/工具栏/分页/列设置/全屏/刷新）+ `useVbenDrawer` + `useVbenForm` 抽屉，页面拆分为 `index.vue` + `data.ts` + `modules/*.vue`；首页改为欢迎卡片 + 统计卡片；`adapter/vxe-table.ts` 新增 `CellTag` / `CellSwitch` / `CellOperation` 渲染器；`page.json` 补充通用关键词、列标题、修改、新增下级等文案
 - 前端完整国际化：新增中英文语言包 `menu.json` / `page.json`（`web/apps/web-ele/src/locales/langs/{zh-CN,en-US}/`），登录页、布局、首页、用户/角色/菜单/接口/字典/文章页面的表头、按钮、弹窗、表单校验、占位与提示统一使用 `$t(...)`；内置菜单标题通过 `MENU_TITLE_KEYS` 随语言切换（侧边栏、面包屑、角色菜单树一致），自定义菜单保留原名称
 

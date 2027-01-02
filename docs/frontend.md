@@ -46,6 +46,7 @@ web/
 | 页面 | 路由 | 视图文件 | 主要能力 |
 |---|---|---|---|
 | 登录 | `/auth/login` | `views/_core/authentication/login.vue` | 账号密码登录，隐藏二维码/注册/手机登录入口 |
+| 个人中心 | `/profile`（核心路由，登录后访问） | `views/_core/profile/index.vue` | 用户下拉菜单「个人中心」入口；Vben `Profile` 布局，含基本设置（昵称/邮箱/手机号/头像/注册时间，用户名只读）、安全设置（密码/手机/邮箱绑定状态）、修改密码（校验原密码与两次输入一致）；更新后同步用户 store |
 | 首页 | `/dashboard/index` | `views/dashboard/index.vue` | 欢迎卡片（头像/欢迎语/星期与日期）+ 5 项统计卡片（用户/角色/菜单/API/文章，数据来自 `GET /system/stats`） |
 | 用户管理 | `/system/user` | `views/system/user/index.vue` | VxeGrid 搜索/分页 + 新增/编辑抽屉（含角色多选）、重置密码抽屉、状态开关、删除；无 `system:role:list` 时不请求角色列表（角色列回退显示角色 ID） |
 | 角色管理 | `/system/role` | `views/system/role/index.vue` | VxeGrid 列表 + 新增/编辑抽屉、分配菜单（树形勾选）、分配 API（表格多选）抽屉、删除（内置角色不可删） |
@@ -72,7 +73,9 @@ web/
 | `refreshTokenApi` | `POST /auth/refresh` | 纯字符串新 access token（不包装 JSON），使用 `baseRequestClient` 读取 `AxiosResponse.data` |
 | `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }`；使用 `baseRequestClient` 并手动附带 `Authorization: Bearer <accessToken>`、`withCredentials`，确保后端吊销 access 与 refresh；登出为公开接口，access token 失效时后端仍凭 refresh Cookie 撤销会话并清 Cookie |
 | `getAccessCodesApi` | `GET /auth/codes` | `{ code, message, data: string[] }` |
-| `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }`；`homePath` 为首个可访问的非隐藏页面路径（无可见页面回退 `/dashboard/index`） |
+| `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }`；含 `email`、`phone`、`createdAt` 等个人资料字段；`homePath` 为首个可访问的非隐藏页面路径（无可见页面回退 `/dashboard/index`） |
+| `updateProfileApi` | `PUT /user/profile` | 登录即可：更新当前用户昵称/头像/邮箱/手机号，返回最新 `UserInfo` |
+| `updatePasswordApi` | `PUT /user/password` | 登录即可：校验原密码后修改当前用户密码，返回 `{}` |
 | `getAllMenusApi` | `GET /menu/all` | `{ code, message, data: RouteRecordStringComponent[] }` |
 
 - 登出失败处理：`logout()` 仅在 `logoutApi` 成功后清空本地 stores 并跳转登录页；失败时提示「退出登录失败，请检查网络后重试」并保留本地状态与 refresh Cookie，避免假登出
@@ -93,7 +96,7 @@ web/
 - 国际化：中英文语言包位于 `apps/web-ele/src/locales/langs/{zh-CN,en-US}/`，按文件名为命名空间（`menu.json` → `menu.*`、`page.json` → `page.*`）；页面、布局、表单校验、弹窗、提示与权限菜单树文案统一使用 `$t(...)`，禁止在模板/脚本中硬编码中文界面文案，切换语言时表单校验与页面文案即时更新
 - 菜单标题本地化：后端 `/menu/all` 的 `meta.title` 取 `cl_menu.name`；前端 `api/core/menu.ts` 的 `MENU_TITLE_KEYS` 将内置 10 个菜单名（Dashboard、DashboardHome、System、SystemUser、SystemRole、SystemMenu、SystemApi、SystemDict、Example、ExampleArticle）映射为 `menu.*` i18n key，随中英文切换（侧边栏、面包屑、菜单管理树名均生效）；自定义菜单/未命中项原样显示 `meta.title`，菜单模型暂无多语言标题字段
 - 语言偏好持久化：顶栏语言下拉与登录页语言切换会写入偏好；修复 `packages/@core/preferences/src/preferences.ts` 的初始化合并顺序为「显式 overrides > 本地缓存 > 默认值」，刷新或直接访问路由后保持已选语言、主题等偏好
-- 安全基线：生产构建不包含第三方统计脚本，不生成/注入 window 运行时配置（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），应用配置只来自 Vite env；Pinia 持久化直接使用 `localStorage`（不依赖 SecureLS）；已删除上游 demo 路由、About/Profile 页面与 demos 语言包，当前未提供个人中心入口
+- 安全基线：生产构建不包含第三方统计脚本，不生成/注入 window 运行时配置（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），应用配置只来自 Vite env；Pinia 持久化直接使用 `localStorage`（不依赖 SecureLS）；已删除上游 demo 路由、About 页面与 demos 语言包；个人中心 `/profile` 为登录后可访问的核心路由（未登录跳转登录页）
 - 认证 API 的 `loginApi`、`refreshTokenApi` 与 `logoutApi` 均设置 `withCredentials: true`，跨域部署时能携带 `clavis_refresh_token` Cookie
 - 新增页面步骤见 [扩展指南](./extension.md#新增前端页面)
 
@@ -102,7 +105,7 @@ web/
 | 模块 | 文件 | 函数 |
 |---|---|---|
 | 认证 | `api/core/auth.ts` | `loginApi`、`refreshTokenApi`、`logoutApi`、`getAccessCodesApi` |
-| 用户信息 | `api/core/user.ts` | `getUserInfoApi` |
+| 用户信息 | `api/core/user.ts` | `getUserInfoApi`、`updateProfileApi`、`updatePasswordApi` |
 | 菜单 | `api/core/menu.ts` | `getAllMenusApi` |
 | 用户管理 | `api/system/user.ts` | `getUserListApi`、`getUserApi`、`createUserApi`、`updateUserApi`、`deleteUserApi`、`resetUserPasswordApi`、`updateUserStatusApi` |
 | 角色管理 | `api/system/role.ts` | `getRoleListApi`、`getRoleApi`、`createRoleApi`、`updateRoleApi`、`deleteRoleApi`、`getRoleMenusApi`、`updateRoleMenusApi`、`getRoleApisApi`、`updateRoleApisApi` |

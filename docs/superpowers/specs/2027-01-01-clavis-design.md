@@ -238,7 +238,9 @@ app:
 | POST | `/auth/refresh` | 刷新 access token（返回纯字符串） |
 | POST | `/auth/logout` | 登出（公开接口），清 Cookie、拉黑令牌 |
 | GET | `/auth/codes` | 当前用户权限码 `string[]` |
-| GET | `/user/info` | `{userId, username, realName, avatar, roles, desc, homePath}` |
+| GET | `/user/info` | `{userId, username, realName, avatar, email, phone, roles, desc, homePath, createdAt}` |
+| PUT | `/user/profile` | 更新当前用户昵称/头像/邮箱/手机号（登录即可），返回最新 `UserInfo` |
+| PUT | `/user/password` | 校验原密码后修改当前用户密码（登录即可），返回 `{}` |
 | GET | `/menu/all` | 当前用户菜单树（Vben 后端路由结构） |
 | GET | `/system/stats` | 首页统计 `{userCount, roleCount, menuCount, apiCount, articleCount}`（登录即可访问） |
 
@@ -375,7 +377,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 ### 5.2 API 层
 
-- `src/api/core/*` 保持 Vben 约定（`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/codes`、`/user/info`、`/menu/all`），调整 `refreshTokenApi` 的类型为返回字符串（匹配后端纯字符串返回），登录/刷新/登出请求均设置 `withCredentials: true` 以携带 refresh Cookie
+- `src/api/core/*` 保持 Vben 约定（`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/codes`、`/user/info`、`/user/profile`、`/user/password`、`/menu/all`），调整 `refreshTokenApi` 的类型为返回字符串（匹配后端纯字符串返回），登录/刷新/登出请求均设置 `withCredentials: true` 以携带 refresh Cookie；`getUserInfoApi` 返回含 `email`/`phone`/`createdAt` 的完整资料，新增 `updateProfileApi`、`updatePasswordApi`
 - 新增：
   - `src/api/system/user.ts`、`role.ts`、`menu.ts`、`api.ts`、`dict.ts`
   - `src/api/example/article.ts`
@@ -386,6 +388,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 页面 | 路径 | 功能 |
 |---|---|---|
 | 登录 | `/auth/login`（Vben 内置） | 账号密码登录；隐藏二维码/注册/手机登录入口 |
+| 个人中心 | `/profile`（核心路由，登录后访问） | 用户下拉菜单「个人中心」入口；Vben `Profile` 布局，基本设置（昵称/邮箱/手机号/头像/注册时间）、安全设置（密码/手机/邮箱绑定状态）、修改密码（校验原密码与两次输入一致） |
 | 首页 | `/dashboard/index` | 欢迎卡片（头像/欢迎语/星期与日期）+ 统计卡片（用户数/角色数/菜单数/API 数/文章数，数据来自 `GET /system/stats`） |
 | 用户管理 | `/system/user` | VxeGrid 搜索（关键字/状态）与分页、新增/编辑抽屉（角色多选）、重置密码抽屉、状态开关、删除 |
 | 角色管理 | `/system/role` | VxeGrid 列表 + 新增/编辑抽屉、分配菜单权限（树形勾选）、分配 API 权限（表格多选）、删除（内置角色不可删） |

@@ -23,7 +23,8 @@
 
 - `apps/web-ele/src/preferences.ts`：覆盖应用名 `Clavis`、`accessMode: backend`、`enableRefreshToken: true`、首页 `/dashboard/index` 等偏好；不覆盖 `theme.mode`，默认跟随 Vben 深色主题
 - `apps/web-ele/src/adapter/vxe-table.ts`：新增 Element Plus 渲染器 `CellTag`（标签）、`CellSwitch`（状态开关）、`CellOperation`（行操作按钮组）
-- `apps/web-ele/src/views/`：管理页采用 Vben `Page` + `useVbenVxeGrid` + `useVbenDrawer` + `useVbenForm`，页面拆分为 `index.vue` + `data.ts` + `modules/*.vue`（用户/角色/菜单/接口/字典/文章）；首页为欢迎卡片 + 统计卡片
+- `apps/web-ele/src/views/`：管理页采用 Vben `Page` + `useVbenVxeGrid` + `useVbenDrawer` + `useVbenForm`，页面拆分为 `index.vue` + `data.ts` + `modules/*.vue`（用户/角色/菜单/接口/字典/文章）；首页为欢迎卡片 + 统计卡片；`views/_core/profile/index.vue` 为个人中心（Vben `Profile` 布局，基本设置/安全设置/修改密码，用户下拉菜单「个人中心」入口，`/profile` 核心路由需登录）
+- `apps/web-ele/src/api/core/user.ts`：`getUserInfoApi` 返回含 `email`/`phone`/`createdAt` 的完整资料，新增 `updateProfileApi`（`PUT /user/profile`）与 `updatePasswordApi`（`PUT /user/password`）
 - `apps/web-ele/.env.development` / `.env.production`：应用标题 `Clavis` 与命名空间 `clavis-web-ele` 在两处均显式声明；接口前缀 `/api/v1`，关闭 mock（`.env` 被 `.gitignore` 忽略，仅用于本机覆盖）
 - `apps/web-ele/vite.config.ts`：开发代理 `/api` 转发到后端 `http://127.0.0.1:8000` 并保留前缀
 - `apps/web-ele/src/api/core/auth.ts`：适配后端刷新令牌返回纯字符串，登录/刷新/登出请求启用 `withCredentials: true`；新增 `src/api/system/*`、`src/api/example/article.ts` 业务接口

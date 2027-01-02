@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { useWatermark } from '@vben/hooks';
@@ -7,9 +8,11 @@ import { BasicLayout, LockScreen, UserDropdown } from '@vben/layouts';
 import { preferences, usePreferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
 
+const router = useRouter();
 const userStore = useUserStore();
 const authStore = useAuthStore();
 const accessStore = useAccessStore();
@@ -23,6 +26,16 @@ const avatar = computed(() => {
 const displayName = computed(() => {
   return userStore.userInfo?.realName || userStore.userInfo?.username || '';
 });
+
+const userMenus = computed(() => [
+  {
+    handler: () => {
+      void router.push({ name: 'Profile' });
+    },
+    icon: 'lucide:user',
+    text: $t('page.auth.profile'),
+  },
+]);
 
 async function handleLogout() {
   await authStore.logout(false);
@@ -78,6 +91,7 @@ watch(
     <template #user-dropdown>
       <UserDropdown
         :avatar
+        :menus="userMenus"
         :text="displayName"
         @logout="handleLogout"
         @clear-preferences-and-logout="handleLogout"

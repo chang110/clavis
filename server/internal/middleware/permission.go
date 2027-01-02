@@ -22,6 +22,8 @@ import (
 var loginOnlyRoutes = map[string]struct{}{
 	"GET /api/v1/auth/codes":              {},
 	"GET /api/v1/user/info":               {},
+	"PUT /api/v1/user/profile":            {},
+	"PUT /api/v1/user/password":           {},
 	"GET /api/v1/menu/all":                {},
 	"GET /api/v1/system/stats":            {},
 	"GET /api/v1/system/dicts/{typeCode}": {},

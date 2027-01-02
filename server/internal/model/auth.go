@@ -5,18 +5,23 @@
 //   - 相关文档：docs/extension.md、docs/architecture.md、docs/frontend.md
 package model
 
+import "github.com/gogf/gf/v2/os/gtime"
+
 // Empty 表示无数据的成功响应（序列化为 {}）。
 type Empty struct{}
 
 // UserInfo 是 GET /user/info 的响应数据。
 type UserInfo struct {
-	UserId   int64    `json:"userId"`
-	Username string   `json:"username"`
-	RealName string   `json:"realName"`
-	Avatar   string   `json:"avatar"`
-	Roles    []string `json:"roles"`
-	Desc     string   `json:"desc"`
-	HomePath string   `json:"homePath"`
+	UserId    int64       `json:"userId"`
+	Username  string      `json:"username"`
+	RealName  string      `json:"realName"`
+	Avatar    string      `json:"avatar"`
+	Email     string      `json:"email"`
+	Phone     string      `json:"phone"`
+	Roles     []string    `json:"roles"`
+	Desc      string      `json:"desc"`
+	HomePath  string      `json:"homePath"`
+	CreatedAt *gtime.Time `json:"createdAt"`
 }
 
 // RouterMeta 是 Vben 后端路由 meta。

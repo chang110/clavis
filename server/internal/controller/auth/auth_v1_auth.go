@@ -34,6 +34,14 @@ func (c *ControllerV1) UserInfo(ctx context.Context, req *v1.UserInfoReq) (res *
 	return service.Auth().UserInfo(ctx, req)
 }
 
+func (c *ControllerV1) UpdateProfile(ctx context.Context, req *v1.UpdateProfileReq) (res *v1.UpdateProfileRes, err error) {
+	return service.Auth().UpdateProfile(ctx, req)
+}
+
+func (c *ControllerV1) UpdatePassword(ctx context.Context, req *v1.UpdatePasswordReq) (res *v1.UpdatePasswordRes, err error) {
+	return service.Auth().UpdatePassword(ctx, req)
+}
+
 func (c *ControllerV1) MenuAll(ctx context.Context, req *v1.MenuAllReq) (res *v1.MenuAllRes, err error) {
 	return service.Auth().MenuAll(ctx, req)
 }
