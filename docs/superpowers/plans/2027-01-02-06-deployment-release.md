@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-- **密钥与默认值**：`docker compose` 缺少 `MYSQL_PASSWORD`/`GF_JWT_SECRET` 时应直接报错，示例占位值不能通过后端启动校验；文档必须要求生产 HTTPS 设置 `GF_JWT_COOKIESECURE=true`，并说明密码含特殊字符时需 URL 编码后再放入 MySQL DSN。
+- **密钥与默认值**：`docker compose` 缺少 `MYSQL_PASSWORD`/`GF_JWT_SECRET` 时应直接报错，示例占位值不能通过后端启动校验；文档必须要求生产 HTTPS 设置 `GF_JWT_COOKIESECURE=true`，并说明密码按字面值放入 MySQL DSN、不要 URL 编码（原生驱动不做 URL 解码），推荐用 hex 随机密码避免 Compose/.env 插值边界。
 - **构建上下文与许可证**：`.dockerignore` 要排除 `node_modules`、`dist`、`server/tmp` 与各类 `.env` 覆盖文件，但必须保留 `.env.development`/`.env.production`、`manifest/config/config.yaml`、两份 `LICENSE` 与 notices；镜像内可读取这些文件。
 - **Nginx 同源与 Cookie**：`/api/` 原样转发到 `server:8000`（保持 `/api/v1/auth` 刷新 Cookie Path），不缓存 `index.html`，不对外暴露 `/api.json`/`/swagger`；`client_max_body_size`、请求头与 404 行为有明确配置。
 - **启动顺序与幂等**：`mysql` 健康检查通过后 `server` 才启动；`db:init` 失败阻止服务进程继续启动；首次启动有 47 条 API 路由同步与默认角色绑定；重复 `up`/重启不重复种子与接口；`web` 等 `server` 健康后再启动。
@@ -41,7 +41,7 @@
 - Create: `scripts/check-deploy.mjs`（静态校验下列文件存在且含关键契约，并在检测到 `docker compose` 时用 `deploy/.env.example` 执行 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config -q`；缺少 docker 时打印跳过但静态校验仍须通过）。
 - Modify: `Makefile`（新增 `.PHONY` 目标 `deploy-check`：`node scripts/check-deploy.mjs`）。
 - Modify: `.github/workflows/ci.yml`（`docs-check` job 在文档检查后新增运行 `make deploy-check`；更新头部约定注释）。
-- Modify: `docs/deployment.md`（按实际模板重写：组件与端口、前置条件、用 `deploy/.env.example` 生成 `deploy/.env`、`docker compose` 启动/查看日志/停止/清理、可选 Redis profile、生产环境变量表（含 `GF_` 名称、`GF_JWT_COOKIESECURE`、MySQL DSN 密码 URL 编码）、首次 `db:init` 自动执行与重复幂等、默认管理员修改密码、HTTPS 下 Nginx/TLS 注意、升级/回滚/备份（`mysqldump`、卷备份、镜像版本与 `db:init`）、许可证随镜像分发说明、常见故障）。
+- Modify: `docs/deployment.md`（按实际模板重写：组件与端口、前置条件、用 `deploy/.env.example` 生成 `deploy/.env`、`docker compose` 启动/查看日志/停止/清理、可选 Redis profile、生产环境变量表（含 `GF_` 名称、`GF_JWT_COOKIESECURE`、MySQL DSN 密码按字面值且不做 URL 编码）、首次 `db:init` 自动执行与重复幂等、默认管理员修改密码、HTTPS 下 Nginx/TLS 注意、升级/回滚/备份（`mysqldump`、卷备份、镜像版本与 `db:init`）、许可证随镜像分发说明、常见故障）。
 - Modify: `CHANGELOG.md` 的 `Unreleased` 段（Added 部署模板与校验、Changed 部署文档；待 Task 2 归档发布）。
 
 **Interfaces:**
@@ -62,7 +62,7 @@
 **Files:**
 - Modify: `README.md`、`README.en.md`（去掉 0.1.0「开发中」与部署「阶段 6 落地」口径；补 Docker Compose 快速开始与本地从零步骤（明确 `cp server/.env.example server/.env` 并填写 `GF_JWT_SECRET`，或导出 `GF_JWT_SECRET`）；文档索引补部署/路线图；功能与检查清单按实况；保持致谢与许可证）。
 - Modify: `docs/development.md`（前置条件补 Docker Compose 部署走查入口；CI 表更新 `docs-check` 同时运行 `scripts/check-deploy.mjs`；命令表补 `make deploy-check`；FAQ 说明端口占用用 `GF_SERVER_ADDRESS=127.0.0.1:18000` 覆盖与 8000 默认值的实况）。
-- Modify: `docs/configuration.md`（配置表/部署环境变量说明补 `GF_JWT_COOKIESECURE`、`GF_JWT_ACCESSEXPIRE`/`GF_JWT_REFRESHEXPIRE`/`GF_JWT_COOKIENAME`、`GF_APP_SYNCAPIONSTART` 等由 `ApplyEnvOverrides` 生成的可覆盖项或明确指向 `deploy/.env.example` 与 `server/.env.example`；说明 Compose 密码 URL 编码要求）。
+- Modify: `docs/configuration.md`（配置表/部署环境变量说明补 `GF_JWT_COOKIESECURE`、`GF_JWT_ACCESSEXPIRE`/`GF_JWT_REFRESHEXPIRE`/`GF_JWT_COOKIENAME`、`GF_APP_SYNCAPIONSTART` 等由 `ApplyEnvOverrides` 生成的可覆盖项或明确指向 `deploy/.env.example` 与 `server/.env.example`；说明 Compose 密码按字面值传递且不要 URL 编码）。
 - Modify: `docs/roadmap.md`（`0.1.0` 标为已发布并勾选阶段 6 条目；后续计划保持未勾）。
 - Modify: `CONTRIBUTING.md`（补部署模板改动要求：跑 `make deploy-check`、同步 `docs/deployment.md` 与模板、不要提交 `.env`；完整提交/PR/文档规则）。
 - Modify: `AGENTS.md`（常用命令表补 `make deploy-check`；提交前检查清单补部署模板检查；目录/技术栈描述保持与实况一致，同步 `CLAUDE.md` 无需改动除非引用过期）。

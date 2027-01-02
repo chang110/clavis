@@ -56,7 +56,7 @@
 | `MYSQL_ROOT_PASSWORD` | 是 | `change-me-root-password`（占位） | MySQL root 密码，仅容器内使用 |
 | `MYSQL_DATABASE` | 否 | `clavis` | 数据库名 |
 | `MYSQL_USER` | 否 | `clavis` | 应用数据库用户 |
-| `MYSQL_PASSWORD` | 是 | `change-me-db-password`（占位） | 应用数据库用户密码；Compose 直接拼入 `GF_DATABASE_DEFAULT_LINK`，建议使用 `openssl rand -hex 24` 生成仅含字母数字的密码；如密码含 `@ : / ?` 等字符，需按 MySQL DSN 规则做 URL 编码并同步 `MYSQL_PASSWORD` |
+| `MYSQL_PASSWORD` | 是 | `change-me-db-password`（占位） | 应用数据库用户密码；Compose 直接拼入 `GF_DATABASE_DEFAULT_LINK`，密码按字面值传递、原生驱动不做 URL 解码，不要 URL 编码；建议使用 `openssl rand -hex 24` 生成仅含字母数字的密码，避免 Compose/.env 插值和引号边界问题 |
 | `GF_JWT_SECRET` | 是 | `change-me-in-production`（会被拒绝） | JWT 签名密钥，至少 32 字节；用 `openssl rand -hex 32` 生成 |
 | `HTTP_PORT` | 否 | `8080` | 宿主机映射到 `web` 容器 80 的端口 |
 | `GF_JWT_COOKIESECURE` | 否 | `false` | 经 HTTPS/TLS 访问时必须设为 `true`；纯 HTTP 本地试用保持 `false` |

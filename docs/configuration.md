@@ -56,7 +56,7 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 
 `deploy/.env.example` 是 Compose 栈变量模板（`MYSQL_ROOT_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`、`GF_JWT_SECRET`、`HTTP_PORT`、`GF_JWT_COOKIESECURE`、`GF_CORS_ALLOWORIGINS`、`GF_REDIS_ADDRESS`、`TZ`），完整说明与首次启动步骤见 [部署指南](./deployment.md)。
 
-Compose 把 `MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE` 直接拼入 `GF_DATABASE_DEFAULT_LINK`（`mysql:<user>:<password>@tcp(mysql:3306)/<db>?loc=Local&parseTime=true&charset=utf8mb4`）。数据库密码若含 `@`、`:`、`/`、`?` 等字符需按 MySQL DSN 规则做 URL 编码，推荐用 `openssl rand -hex 24` 生成仅含字母数字的随机密码；生产经 HTTPS 访问时必须设置 `GF_JWT_COOKIESECURE=true`（本地纯 HTTP 试用为 `false`）。
+Compose 把 `MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE` 直接拼入 `GF_DATABASE_DEFAULT_LINK`（`mysql:<user>:<password>@tcp(mysql:3306)/<db>?loc=Local&parseTime=true&charset=utf8mb4`）。数据库密码在 DSN 中按字面值传递，原生驱动不做 URL 解码，不要对 `MYSQL_PASSWORD` 做 URL 编码（否则会以编码后的字面值认证）；推荐用 `openssl rand -hex 24` 生成仅含字母数字的随机密码，避免 Compose/.env 插值与引号边界问题；生产经 HTTPS 访问时必须设置 `GF_JWT_COOKIESECURE=true`（本地纯 HTTP 试用为 `false`）。
 
 ## 前端环境变量
 

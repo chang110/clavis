@@ -61,3 +61,4 @@
 - 阶段 5 整分支评审修复：`TestAcceptanceReadonlyRole` 增强 `menu/all` 断言（校验 `SystemUser` 无子节点，按钮节点不进入路由树），移除无效的 `Name == button` 检查
 - 阶段 5 浏览器验收修复：只读角色登录原固定跳转 `/dashboard/index` 导致 404，改为按当前角色可见菜单动态计算 `user/info.homePath`（首个可访问非隐藏页面，缺省 `/dashboard/index`，新增 `firstMenuPath` 单测）；只读用户访问用户管理页时若无 `system:role:list` 则跳过角色列表请求并回退显示角色 ID，避免多余 403
 - 处理阶段 5 PR 评审：`firstMenuPath` 先遍历子节点再跳过隐藏节点自身，隐藏目录下的可见子页面可正确作为首页路径并补充单测；修正配置文档中 `VITE_APP_TITLE` / `VITE_APP_NAMESPACE` 的配置文件来源（仅 `.env.development` / `.env.production`，`.env` 被忽略）
+- 处理阶段 6 PR 评审：修正部署/配置文档与计划中 MySQL DSN 密码需 URL 编码的错误说明，明确密码按字面值放入 DSN、原生驱动不做 URL 解码，推荐使用 hex 随机密码避免 Compose/.env 插值边界；同步 `docs/configuration.md`、`docs/deployment.md` 与阶段 6 计划
