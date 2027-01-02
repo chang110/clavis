@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -9,6 +10,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"github.com/chang110/clavis/internal/bootstrap/dbinit"
+	"github.com/chang110/clavis/internal/consts"
 	"github.com/chang110/clavis/internal/model"
 	"github.com/chang110/clavis/internal/pkg/jwt"
 )
@@ -50,6 +53,23 @@ func (c *authAPI) LoginGet(_ context.Context, _ *publicLoginGetReq) (*meRes, err
 }
 
 func TestAuthMiddleware(t *testing.T) {
+	ctx := context.Background()
+	if err := dbinit.Run(ctx); err != nil {
+		t.Fatalf("init db: %v", err)
+	}
+	userID, err := g.DB().Model("cl_user").Ctx(ctx).Data(g.Map{
+		"username": "alice", "password": "x", "nickname": "Alice", "status": 1,
+	}).InsertAndGetId()
+	if err != nil {
+		t.Fatalf("insert alice: %v", err)
+	}
+	adminRoleID, err := g.DB().Model("cl_role").Ctx(ctx).Where("code", consts.RoleAdmin).Value("id")
+	if err != nil || adminRoleID.Int64() == 0 {
+		t.Fatalf("find seeded admin role: %v", err)
+	}
+	if _, err := g.DB().Model("cl_user_role").Ctx(ctx).Data(g.Map{"user_id": userID, "role_id": adminRoleID.Int64()}).Insert(); err != nil {
+		t.Fatalf("bind alice role: %v", err)
+	}
 	tokens, err := jwt.New("test-secret", time.Minute, time.Hour, jwt.NewMemoryBlacklist())
 	if err != nil {
 		t.Fatal(err)
@@ -60,11 +80,11 @@ func TestAuthMiddleware(t *testing.T) {
 			group.Bind(&authAPI{})
 		})
 	})
-	access, err := tokens.GenerateAccessToken(7, "alice", []string{"admin"})
+	access, err := tokens.GenerateAccessToken(userID, "alice", []string{"admin"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	refresh, err := tokens.GenerateRefreshToken(7, "alice", []string{"admin"})
+	refresh, err := tokens.GenerateRefreshToken(userID, "alice", []string{"admin"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +113,7 @@ func TestAuthMiddleware(t *testing.T) {
 			t.Fatalf("status = %d, body = %s", status, body)
 		}
 		res := decodeResponse(t, body)
-		if res.Code != 0 || string(res.Data) != `{"uid":7,"username":"alice","roles":["admin"]}` {
+		if res.Code != 0 || string(res.Data) != fmt.Sprintf(`{"uid":%d,"username":"alice","roles":["admin"]}`, userID) {
 			t.Fatalf("unexpected response: code=%d data=%s", res.Code, res.Data)
 		}
 	})

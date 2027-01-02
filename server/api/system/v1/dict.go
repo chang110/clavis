@@ -45,7 +45,7 @@ type DictTypeUpdateReq struct {
 	Id     int64  `json:"id" in:"path" v:"required#字典类型ID不能为空" dc:"字典类型 ID"`
 	Code   string `json:"code" v:"required#请输入字典类型编码" dc:"类型编码，变更时级联数据"`
 	Name   string `json:"name" v:"required#请输入字典类型名称" dc:"类型名称"`
-	Status int    `json:"status" dc:"状态 0禁用 1启用，必填"`
+	Status *int   `json:"status" v:"required#请选择状态" dc:"状态 0禁用 1启用，必填"`
 	Remark string `json:"remark" dc:"备注"`
 }
 
@@ -96,7 +96,7 @@ type DictDataUpdateReq struct {
 	Label    string `json:"label" v:"required#请输入字典标签" dc:"字典标签"`
 	Value    string `json:"value" v:"required#请输入字典键值" dc:"字典键值"`
 	Sort     int    `json:"sort" dc:"排序值，升序"`
-	Status   int    `json:"status" dc:"状态 0禁用 1启用，必填"`
+	Status   *int   `json:"status" v:"required#请选择状态" dc:"状态 0禁用 1启用，必填"`
 	Remark   string `json:"remark" dc:"备注"`
 }
 

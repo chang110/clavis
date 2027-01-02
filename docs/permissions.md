@@ -3,8 +3,9 @@
 ## RBAC 模型
 
 - 用户 ──(多对多)── 角色 ──(多对多)── 菜单（含按钮）与 API
-- 内置超级管理员角色 `super_admin`：绕过权限判定，不可删除、不可改 `code`，内置管理员账号不可移除该角色
-- 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径只要求已登录；未命中返回 `40300`（HTTP 403）。`super_admin` 直接放行
+- 三个内置角色（`super_admin`、`admin`、`user`）均不可删除、不可修改 `code`；`super_admin` 绕过权限判定（基于实时状态），内置管理员账号不可移除该角色
+- 实时授权：每次受保护请求由 Auth 中间件实时校验 `cl_user`（未软删且 `status=1`）并从 `cl_user_role` JOIN `cl_role(status=1)` 加载启用角色；access token 的 `roles` claims 不作为授权依据，禁用/软删用户或角色变更立即生效
+- 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取实时启用角色绑定的 API 集合，命中放行；未绑定任何 API 的路径只要求已登录；未命中返回 `40300`（HTTP 403）。`super_admin` 直接放行
 - 登录即可白名单 `loginOnlyRoutes`（`internal/middleware/permission.go`，精确匹配 method + 完整路由模板）：`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`；其余登录即可的未登记 `cl_api` 接口也仅要求登录
 - 按钮权限：`GET /auth/codes` 返回当前用户所有菜单节点的 `permission`（去重），前端用 `v-access:code` 控制按钮显示
 
@@ -60,11 +61,13 @@
 
 | 角色 code | 名称 | 说明 |
 |---|---|---|
-| `super_admin` | 超级管理员 | 内置，绕过全部权限校验；种子绑定全部菜单与按钮 |
-| `admin` | 管理员 | 种子绑定全部菜单与按钮（默认拥有系统管理与示例模块权限）；接口同步时默认绑定全部 `cl_api` |
-| `user` | 普通用户 | 种子仅绑定 Dashboard（Dashboard、DashboardHome）与示例文章只读（Example、ExampleArticle、ExampleArticleList，权限 `example:article:list`）；接口同步时默认绑定 8 条登录/只读 API |
+| `super_admin` | 超级管理员 | 内置，不可删除/不可改 code，绕过全部权限校验；种子绑定全部菜单与按钮 |
+| `admin` | 管理员 | 内置，不可删除/不可改 code；种子绑定全部菜单与按钮（默认拥有系统管理与示例模块权限）；接口同步时默认绑定全部 `cl_api` |
+| `user` | 普通用户 | 内置，不可删除/不可改 code；种子仅绑定 Dashboard（Dashboard、DashboardHome）与示例文章只读（Example、ExampleArticle、ExampleArticleList，权限 `example:article:list`）；接口同步时默认绑定 8 条登录/只读 API |
 
 种子管理员：`admin / 123456`（首次登录后修改）。
+
+实时授权：每个受保护请求由 Auth 中间件实时校验 `cl_user`（未软删且 `status=1`）并加载启用角色；用户禁用/软删后旧 access token 立即返回 40100，角色绑定或角色状态变更立即按新角色判权，`super_admin` 绕过同样要求用户实时启用。
 
 ## API 同步与默认绑定
 

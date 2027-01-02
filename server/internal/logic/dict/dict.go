@@ -117,7 +117,11 @@ func (s *sDict) TypeUpdate(ctx context.Context, req *v1.DictTypeUpdateReq) (res 
 	if err != nil {
 		return nil, err
 	}
-	if req.Status != 0 && req.Status != 1 {
+	if req.Status == nil {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "请选择状态")
+	}
+	status := *req.Status
+	if status != 0 && status != 1 {
 		return nil, gerror.NewCode(consts.CodeInvalidParam, "状态只能为0或1")
 	}
 	if err := s.ensureTypeCodeUnique(ctx, code, req.Id); err != nil {
@@ -131,7 +135,7 @@ func (s *sDict) TypeUpdate(ctx context.Context, req *v1.DictTypeUpdateReq) (res 
 			}
 		}
 		_, err := tx.Model("cl_dict_type").Ctx(ctx).Data(g.Map{
-			"code": code, "name": name, "status": req.Status, "remark": strings.TrimSpace(req.Remark),
+			"code": code, "name": name, "status": status, "remark": strings.TrimSpace(req.Remark),
 			"updated_at": gtime.Now(),
 		}).Where("id", req.Id).Update()
 		return err
@@ -253,7 +257,11 @@ func (s *sDict) DataUpdate(ctx context.Context, req *v1.DictDataUpdateReq) (res 
 	if err != nil {
 		return nil, err
 	}
-	if req.Status != 0 && req.Status != 1 {
+	if req.Status == nil {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "请选择状态")
+	}
+	status := *req.Status
+	if status != 0 && status != 1 {
 		return nil, gerror.NewCode(consts.CodeInvalidParam, "状态只能为0或1")
 	}
 	if err := s.ensureTypeExists(ctx, typeCode); err != nil {
@@ -264,7 +272,7 @@ func (s *sDict) DataUpdate(ctx context.Context, req *v1.DictDataUpdateReq) (res 
 	}
 	if _, err := g.DB().Model("cl_dict_data").Ctx(ctx).Data(g.Map{
 		"type_code": typeCode, "label": label, "value": value, "sort": req.Sort,
-		"status": req.Status, "remark": strings.TrimSpace(req.Remark), "updated_at": gtime.Now(),
+		"status": status, "remark": strings.TrimSpace(req.Remark), "updated_at": gtime.Now(),
 	}).Where("id", req.Id).Update(); err != nil {
 		return nil, err
 	}

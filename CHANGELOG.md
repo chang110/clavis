@@ -34,3 +34,4 @@
 - 处理 PR 评审：CORS 默认改为显式本地来源，仅显式来源发送 credentials（`*` 不再允许 credentials）；错误响应 `data` 恒为 `null`；已写缓冲的非 200 响应同样归一化并脱敏；Auth 免登录白名单按 HTTP 方法 + 路由模板匹配；Redis 黑名单 TTL 向上取整且至少 1 秒；同步架构/配置/部署/后端文档与设计示例并补充对应测试
 - 处理第二轮 PR 评审：`jwt.secret` 改为必填且至少 32 字节，拒绝空值、公开占位值与过短密钥（`config.yaml` 默认留空，同步配置/开发/部署文档与设计说明）；计划中的 Response/Auth/CORS 示例与最终实现对齐，避免重新引入错误数据泄露、公开路由绕过与不安全 CORS 默认值
 - 处理阶段 3 整分支评审：启动接口同步改由 `apiSyncPlugin` 在 GoFrame preBind 路由绑定后、开始监听前执行（未发现业务路由视为启动异常），修复首次部署 RBAC 不生效；refresh 改为原子消费旧 jti（gcache 加锁 / Redis `SET NX EX`）防止并发重放；登出对可解析令牌的黑名单写失败返回错误并保留 Cookie；用户创建/重置密码校验 bcrypt 72 字节上限并返回 40000；同步架构/配置/权限/后端文档、设计说明与计划
+- 处理阶段 3 PR 评审：Auth 中间件实时校验 `cl_user`（未软删且 `status=1`）并加载启用角色，禁用/软删/角色变更对旧 access token 立即生效（`super_admin` 绕过同受实时状态约束）；字典类型/数据更新 `status` 改为 `*int` + `required` + nil 校验，缺省不再静默禁用；内置角色 `super_admin`/`admin`/`user` 统一禁止删除与修改 code；用户名在 trim 后按 3–32 位校验；同步架构/后端/权限/扩展文档与设计说明

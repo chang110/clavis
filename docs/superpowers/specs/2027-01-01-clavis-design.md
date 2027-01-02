@@ -201,7 +201,8 @@ app:
 ### 4.3 认证（JWT 双 token）
 
 - 登录 `POST /api/v1/auth/login`：校验 username + 密码（bcrypt），成功返回 `{accessToken}` 并下发 HttpOnly Cookie `clavis_refresh_token`（Path=`/api/v1/auth`，SameSite=Lax，`HttpOnly`，`Secure` 由配置控制，有效期 7 天）
-- access token：HS256，30 分钟，载荷 `{uid, username, roles[], jti, exp, iat}`，请求头 `Authorization: Bearer <token>`
+- access token：HS256，30 分钟，载荷 `{uid, username, roles[], jti, exp, iat}`，请求头 `Authorization: Bearer <token>`（`roles[]` 仅保留兼容/审计，授权以实时角色为准）
+- Auth 中间件在验证签名/有效期/类型/黑名单后，实时查询 `cl_user`（未软删且 `status=1`）并从 `cl_user_role` JOIN `cl_role(status=1)` 加载启用角色写入上下文；用户禁用/软删或角色变更立即生效
 - `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 原子消费旧 refresh jti（gcache 加锁 / Redis `SET NX EX`，并发重放仅一个成功）→ 轮换并返回新 access token 字符串；失败返回 HTTP 401
 - `POST /api/v1/auth/logout`：当前 refresh token 与 access token 加入黑名单，全部成功后清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
 - 黑名单（jti 集合）默认存本地 `gcache`；配置了 `redis.address` 时自动改用 Redis，重启不丢
@@ -211,7 +212,7 @@ app:
 ### 4.4 授权（RBAC）
 
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
-- 内置角色 `super_admin`：绕过所有权限判定，不可删除、不可修改 code、不可移除内置管理员账号的绑定
+- 内置角色 `super_admin`/`admin`/`user`：均不可删除、不可修改 code；`super_admin` 绕过所有权限判定（要求用户实时启用且绑定启用角色）；不可移除内置管理员账号的绑定
 - 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
 - 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`（`Auth` 按 HTTP 方法 + 完整路由模板匹配），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`

@@ -69,6 +69,7 @@ func (c *ControllerV1) ArticleList(ctx context.Context, req *v1.ArticleListReq) 
 
 - 路径元数据示例：`g.Meta` + `path:"/example/articles/{id}" method:"get" tags:"ExampleArticle" summary:"文章详情"`；列表 `path:"/example/articles" method:"get"`，查询参数标注 `in:"query"`，路径参数 `in:"path"`
 - 中文校验消息直接写在标签中，如 `Title string json:"title" v:"required#请输入文章标题"`；`v:"required"` 对 `*int` 缺省同样生效
+- 更新类接口的可选保持字段用 `*int`（nil 表示保持）；必填状态字段用 `*int` + `v:"required#请选择状态"` 并在 logic 补 nil 校验，禁止用 `int` 零值代表缺省；用户名校验在 trim 后按 rune 3–32 位判断；内置角色（super_admin/admin/user）不可删除、不可修改 code
 - 业务错误码：重复/冲突等业务错误用 `gcode.New(consts.CodeBusiness, ...)`（10000，HTTP 200）；参数/业务规则校验用 `consts.CodeInvalidParam`（40000）；资源不存在或已软删除用 `consts.CodeNotFound`（40400）；不要直接返回 GoFrame 内部错误码
 - 列表统一分页 `page`（默认 1）、`pageSize`（默认 20，最大 100，`model.NormalizePage`），响应 `{list,total,page,pageSize}`；新增/更新/详情返回 `*Item`，删除/状态切换返回 `model.Empty`（data `{}`）
 - 写库走 GoFrame ORM（`dao`/`g.DB()`/`g.Model()`，不写 MySQL 方言 SQL）；跨表写与种子使用 `g.DB().Transaction`；软删除写 `deleted_at`，更新/查询条件排除已软删除行
@@ -97,6 +98,7 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 
 - 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；CORS/RequestLog/Response 必须全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），Auth/Permission 只挂在 `/api/v1` 分组
 - `RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；5xx 对外只返回通用文案，完整错误写日志
+- Auth 校验令牌/黑名单后实时查询 `cl_user`（未软删且 `status=1`）与启用角色，Permission 使用实时角色判权而非 access token 的 `roles` claims；禁用/软删/角色变更立即生效
 - 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/auth/logout`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`
 - `POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不包装 JSON），同时轮换 refresh Cookie；其余接口统一 `{code, message, data}`
 

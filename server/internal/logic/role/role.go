@@ -113,7 +113,7 @@ func (s *sRole) Create(ctx context.Context, req *v1.RoleCreateReq) (res *v1.Role
 	return s.getRoleItem(ctx, newID)
 }
 
-// Update 更新角色字段；禁止修改内置 super_admin 的 code，编码唯一忽略自身。
+// Update 更新角色字段；禁止修改内置角色（super_admin/admin/user）的 code，编码唯一忽略自身。
 func (s *sRole) Update(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.RoleUpdateRes, err error) {
 	existing, err := s.getRoleEntity(ctx, req.Id)
 	if err != nil {
@@ -127,8 +127,8 @@ func (s *sRole) Update(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.Role
 	if err != nil {
 		return nil, err
 	}
-	if existing.Code == consts.RoleSuperAdmin && code != consts.RoleSuperAdmin {
-		return nil, gerror.NewCode(consts.CodeBusiness, "内置超级管理员角色不允许修改编码")
+	if isBuiltinRoleCode(existing.Code) && code != existing.Code {
+		return nil, gerror.NewCode(consts.CodeBusiness, "内置角色不允许修改编码")
 	}
 	count, err := g.DB().Model("cl_role").Ctx(ctx).Where("code", code).Where("id <> ?", req.Id).Count()
 	if err != nil {
@@ -157,14 +157,14 @@ func (s *sRole) Update(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.Role
 	return s.getRoleItem(ctx, req.Id)
 }
 
-// Delete 拒绝删除内置 super_admin，并在事务中清理角色及用户/菜单/API 关联。
+// Delete 拒绝删除内置角色（super_admin/admin/user），并在事务中清理角色及用户/菜单/API 关联。
 func (s *sRole) Delete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.RoleDeleteRes, err error) {
 	existing, err := s.getRoleEntity(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	if existing.Code == consts.RoleSuperAdmin {
-		return nil, gerror.NewCode(consts.CodeBusiness, "内置超级管理员角色不允许删除")
+	if isBuiltinRoleCode(existing.Code) {
+		return nil, gerror.NewCode(consts.CodeBusiness, "内置角色不允许删除")
 	}
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		for _, table := range []string{"cl_user_role", "cl_role_menu", "cl_role_api"} {
@@ -233,6 +233,15 @@ func (s *sRole) UpdateApis(ctx context.Context, req *v1.RoleUpdateApisReq) (res 
 		return nil, err
 	}
 	return &model.Empty{}, nil
+}
+
+func isBuiltinRoleCode(code string) bool {
+	switch code {
+	case consts.RoleSuperAdmin, consts.RoleAdmin, consts.RoleUser:
+		return true
+	default:
+		return false
+	}
 }
 
 func normalizeRoleCode(raw string) (string, error) {

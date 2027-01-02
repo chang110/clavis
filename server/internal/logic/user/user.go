@@ -93,6 +93,9 @@ func (s *sUser) Create(ctx context.Context, req *v1.UserCreateReq) (res *v1.User
 	if username == "" {
 		return nil, gerror.NewCode(consts.CodeInvalidParam, "请输入用户名")
 	}
+	if n := utf8.RuneCountInString(username); n < 3 || n > 32 {
+		return nil, gerror.NewCode(consts.CodeInvalidParam, "用户名长度必须在3到32位之间")
+	}
 	if err := validatePassword(req.Password); err != nil {
 		return nil, err
 	}

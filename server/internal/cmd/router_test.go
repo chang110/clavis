@@ -127,7 +127,11 @@ func startRouterTestServer(t *testing.T) (baseURL, accessToken string) {
 		group.Bind(&routerTestAPI{})
 	})
 	var err error
-	accessToken, err = tokens.GenerateAccessToken(7, "alice", []string{"admin"})
+	adminID, err := g.DB().Model("cl_user").Where("username", "admin").Value("id")
+	if err != nil || adminID.Int64() == 0 {
+		t.Fatalf("find seeded admin: %v", err)
+	}
+	accessToken, err = tokens.GenerateAccessToken(adminID.Int64(), "admin", []string{"super_admin"})
 	if err != nil {
 		t.Fatal(err)
 	}
