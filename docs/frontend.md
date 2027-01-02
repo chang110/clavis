@@ -1,6 +1,6 @@
 # 前端开发指南
 
-技术栈：Vue Vben Admin 5.7.0（裁剪为单应用 `apps/web-ele`）+ Element Plus + Vue 3 + Vite + pnpm 11。
+技术栈：Vue Vben Admin 5.7.0（裁剪为单应用 `apps/web-ele`，上游基线 v5.7.0 / commit `63a38dce49ba109f61607994e21ba921d8e970e9`）+ Element Plus + Vue 3 + Vite + TypeScript + pnpm 10.33.4。
 
 ## 目录（关键部分）
 
@@ -8,46 +8,117 @@
 web/
 ├── apps/web-ele/
 │   ├── src/
-│   │   ├── api/            # 接口层：core/（认证）、system/、example/
-│   │   ├── router/         # access.ts（后端菜单驱动动态路由）
-│   │   ├── views/          # 页面：<module>/<page>/index.vue
-│   │   ├── preferences.ts  # 项目偏好覆盖
+│   │   ├── api/                 # 接口层：core/、system/、example/
+│   │   │   ├── request.ts       # requestClient / baseRequestClient
+│   │   │   ├── core/            # auth.ts、user.ts、menu.ts
+│   │   │   ├── system/          # user.ts、role.ts、menu.ts、api.ts、dict.ts、stats.ts
+│   │   │   └── example/article.ts
+│   │   ├── router/              # access.ts（import.meta.glob 收录视图）、guard.ts、routes/
+│   │   ├── views/
+│   │   │   ├── _core/           # 登录、错误页等内置页
+│   │   │   ├── dashboard/index.vue
+│   │   │   ├── system/{user,role,menu,api,dict}/index.vue
+│   │   │   └── example/article/index.vue
+│   │   ├── preferences.ts       # 项目偏好覆盖
 │   │   └── ...
-│   ├── .env.development    # VITE_GLOB_API_URL=/api/v1
-│   └── .env.production
-├── packages/               # Vben 内核包（非必要不改）
-├── internal/               # Vben 构建配置（非必要不改）
+│   ├── .env.development         # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1、VITE_NITRO_MOCK=false、VITE_PORT=5777
+│   ├── .env.production          # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1
+│   ├── .env                     # 共享默认 VITE_APP_TITLE / VITE_APP_NAMESPACE，不含运行时配置注入或安全密钥
+│   ├── public/                  # clavis-logo.svg、clavis-avatar.svg 等静态资源
+│   ├── vite.config.ts           # 开发代理 /api -> http://127.0.0.1:8000
+│   └── package.json
+├── packages/                    # Vben 内核包（非必要不改，保留上游版权）
+├── internal/                    # Vben 构建配置（非必要不改）
 ├── pnpm-workspace.yaml
-└── LICENSE                 # 上游 Vben MIT 许可证（必须保留）
+├── README.md                    # 上游基线、裁剪与修改清单、同步上游方法
+└── LICENSE                      # 上游 Vben MIT 许可证（必须保留）
 ```
+
+环境要求：Node `^22.18.0 || ^24.0.0`（Vben v5.7.0 `engines`），pnpm `10.33.4`（`packageManager` 字段；可用 `corepack enable` 或 `npx -y pnpm@10.33.4`）。
+
+## 页面与路由
+
+路由由后端 `GET /api/v1/menu/all` 动态下发（`app.accessMode: 'backend'`），`component` 路径规则为 `/<module>/<page>/index` → `src/views/<module>/<page>/index.vue`。
+
+| 页面 | 路由 | 视图文件 | 主要能力 |
+|---|---|---|---|
+| 登录 | `/auth/login` | `views/_core/authentication/login.vue` | 账号密码登录，隐藏二维码/注册/手机登录入口 |
+| 首页 | `/dashboard/index` | `views/dashboard/index.vue` | 5 项统计卡片（用户/角色/菜单/API/文章，数据来自 `GET /system/stats`）与欢迎信息 |
+| 用户管理 | `/system/user` | `views/system/user/index.vue` | 搜索、分页、新增/编辑（含角色多选）、重置密码、启用/禁用、删除 |
+| 角色管理 | `/system/role` | `views/system/role/index.vue` | 列表/新增/编辑/删除、分配菜单（树形勾选）、分配 API（表格多选） |
+| 菜单管理 | `/system/menu` | `views/system/menu/index.vue` | 树形表格、目录/菜单/按钮联动表单、新增子节点、删除 |
+| 接口管理 | `/system/api` | `views/system/api/index.vue` | 搜索、分页、新增/编辑/删除、一键同步（`POST /system/apis/sync`） |
+| 字典管理 | `/system/dict` | `views/system/dict/index.vue` | 左侧类型 + 右侧数据联动增删改 |
+| 文章管理 | `/example/article` | `views/example/article/index.vue` | 文章列表、分类筛选（字典 `article_category`）、新增/编辑/删除 |
 
 ## 关键约定
 
-- `preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`
-- 接口前缀：`VITE_GLOB_API_URL=/api/v1`；全部接口经 `/api/v1` 下发
-- 响应约定：`{code, message, data}`，`code === 0` 成功（Vben `defaultResponseInterceptor` 默认配置）
-- HTTP 401 触发自动刷新（`POST /auth/refresh` 返回纯字符串 token）；403 无权限
+- `preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`theme.mode: 'light'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'` / `companySiteLink: ''` / `enable: false`
+- 接口前缀：`VITE_GLOB_API_URL=/api/v1`；开发服务器 `vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`（不读取环境变量；改后端端口需同步改 `vite.config.ts`）
+- 响应约定：`{code, message, data}`，`code === 0` 成功，由 Vben `defaultResponseInterceptor` 解开 `data`；失败时提示后端 `message`
+- HTTP 401 触发自动刷新（`POST /auth/refresh` 返回纯字符串 token，同时轮换 HttpOnly refresh Cookie）；403 无权限
 - 认证接口与后端对应：
 
 | 前端函数 | 方法/路径 | 后端返回 |
 |---|---|---|
-| `loginApi` | `POST /auth/login` | `{ code, message, data: { accessToken } }` |
-| `refreshTokenApi` | `POST /auth/refresh` | 纯字符串新 access token（不包装） |
-| `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }` |
+| `loginApi` | `POST /auth/login` | `{ code, message, data: { accessToken } }`，并下发 `clavis_refresh_token` Cookie |
+| `refreshTokenApi` | `POST /auth/refresh` | 纯字符串新 access token（不包装 JSON），使用 `baseRequestClient` 读取 `AxiosResponse.data` |
+| `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }`；使用 `baseRequestClient` 并手动附带 `Authorization: Bearer <accessToken>`、`withCredentials`，确保后端吊销 access 与 refresh；登出为公开接口，access token 失效时后端仍凭 refresh Cookie 撤销会话并清 Cookie |
 | `getAccessCodesApi` | `GET /auth/codes` | `{ code, message, data: string[] }` |
 | `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }` |
 | `getAllMenusApi` | `GET /menu/all` | `{ code, message, data: RouteRecordStringComponent[] }` |
 
-- 菜单 `component` 路径规则：`/<module>/<page>/index` → 对应 `src/views/<module>/<page>/index.vue`（Vben 归一化后映射）
-- 按钮权限：`v-access:code="'system:user:create'"`
+- 登出失败处理：`logout()` 仅在 `logoutApi` 成功后清空本地 stores 并跳转登录页；失败时提示「退出登录失败，请检查网络后重试」并保留本地状态与 refresh Cookie，避免假登出
+- 请求失败提示直接使用后端 `message`；列表/表单/弹窗均使用 Element Plus，组件按需手动导入（element-plus 样式由 `unplugin-element-plus` 注入）
+- 按钮权限：`v-access:code="'system:user:create'"`（权限码必须在后端菜单/按钮节点 seed 中定义并在 `docs/permissions.md` 登记）。实际使用的权限码：
+
+| 页面 | 按钮权限码 |
+|---|---|
+| 用户管理 | `system:user:create`、`system:user:update`（编辑/启停用）、`system:user:reset-password`、`system:user:delete` |
+| 角色管理 | `system:role:create`、`system:role:update`、`system:role:assign`（分配菜单/分配接口）、`system:role:delete` |
+| 菜单管理 | `system:menu:create`（新增/新增子节点）、`system:menu:update`、`system:menu:delete` |
+| 接口管理 | `system:api:sync`、`system:api:create`、`system:api:update`、`system:api:delete` |
+| 字典管理 | `system:dict:create`、`system:dict:update`、`system:dict:delete`（类型与数据共用） |
+| 文章管理 | `example:article:list`（表格区域）、`example:article:create`、`example:article:update`、`example:article:delete` |
+
+- 角色菜单分配回显只勾选叶子节点（过滤有 children 的父节点），避免父节点被直接勾选时级联勾选全部后代而误授予写按钮权限；保存时仍合并选中的半选父节点（`getCheckedKeys()` + `getHalfCheckedKeys()`）；后端 `GET /system/roles/{id}/menus` 返回 `{ menuIds: number[] }`、`GET /system/roles/{id}/apis` 返回 `{ apiIds: number[] }`
+- 安全基线：生产构建不包含第三方统计脚本，不生成/注入 window 运行时配置（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），应用配置只来自 Vite env；Pinia 持久化直接使用 `localStorage`（不依赖 SecureLS）；已删除上游 demo 路由、About/Profile 页面与 demos 语言包，当前未提供个人中心入口
+- 认证 API 的 `loginApi`、`refreshTokenApi` 与 `logoutApi` 均设置 `withCredentials: true`，跨域部署时能携带 `clavis_refresh_token` Cookie
 - 新增页面步骤见 [扩展指南](./extension.md#新增前端页面)
+
+## API 层函数清单
+
+| 模块 | 文件 | 函数 |
+|---|---|---|
+| 认证 | `api/core/auth.ts` | `loginApi`、`refreshTokenApi`、`logoutApi`、`getAccessCodesApi` |
+| 用户信息 | `api/core/user.ts` | `getUserInfoApi` |
+| 菜单 | `api/core/menu.ts` | `getAllMenusApi` |
+| 用户管理 | `api/system/user.ts` | `getUserListApi`、`getUserApi`、`createUserApi`、`updateUserApi`、`deleteUserApi`、`resetUserPasswordApi`、`updateUserStatusApi` |
+| 角色管理 | `api/system/role.ts` | `getRoleListApi`、`getRoleApi`、`createRoleApi`、`updateRoleApi`、`deleteRoleApi`、`getRoleMenusApi`、`updateRoleMenusApi`、`getRoleApisApi`、`updateRoleApisApi` |
+| 菜单管理 | `api/system/menu.ts` | `getMenuListApi`、`getMenuApi`、`createMenuApi`、`updateMenuApi`、`deleteMenuApi` |
+| 接口管理 | `api/system/api.ts` | `getApiListApi`、`createApiApi`、`updateApiApi`、`deleteApiApi`、`syncApi` |
+| 字典管理 | `api/system/dict.ts` | `getDictTypeListApi`、`createDictTypeApi`、`updateDictTypeApi`、`deleteDictTypeApi`、`getDictDataListApi`、`createDictDataApi`、`updateDictDataApi`、`deleteDictDataApi`、`getDictByTypeApi` |
+| 统计 | `api/system/stats.ts` | `getStatsApi` |
+| 文章 | `api/example/article.ts` | `getArticleListApi`、`getArticleApi`、`createArticleApi`、`updateArticleApi`、`deleteArticleApi` |
 
 ## 开发命令
 
 ```bash
 cd web
-pnpm install
-pnpm dev:ele       # 开发（:5777）
-pnpm check:type    # 类型检查
-pnpm build:ele     # 构建 web-ele
+npx -y pnpm@10.33.4 install --frozen-lockfile   # 或已启用 corepack 时用 pnpm install
+npx -y pnpm@10.33.4 dev:ele                     # 开发（:5777）
+npx -y pnpm@10.33.4 check:type                  # 类型检查（turbo run typecheck）
+npx -y pnpm@10.33.4 build:ele                   # 构建 web-ele
 ```
+
+本机若已通过 corepack 启用项目声明的 pnpm 10.33.4，可直接使用 `pnpm`。
+
+## 常见问题
+
+- **pnpm 版本不对**：在 `web/` 执行 `corepack enable`，或统一用 `npx -y pnpm@10.33.4 <command>`；不要用 pnpm 11 生成锁文件（会改动 `pnpm-lock.yaml` 格式）
+- **安装依赖时触发 lefthook**：CI 或脚本中设置 `CI=true`，例如 `CI=true npx -y pnpm@10.33.4 install --frozen-lockfile`
+- **首次访问页面出现 Vite 504 Outdated Optimize Dep / 动态模块加载失败**：Vite 首次预构建依赖尚未完成，等待预构建后刷新页面即可；如仍复现，删除 `web/node_modules/.vite` 重启开发服务器
+- **接口 401 循环**：确认 `server/.env` 或进程环境已设置 `jwt.secret`，且后端监听地址与 `vite.config.ts` 的代理目标 `http://127.0.0.1:8000` 一致
+- **跨域被拒**：默认只允许 `http://localhost:5777,http://127.0.0.1:5777`；使用其他端口时在 `cors.allowOrigins` 添加显式来源（不要用 `*`，`*` 不发送 credentials，refresh Cookie 无法携带）
+- **菜单/页面 403**：新接口需先同步 `cl_api` 并在角色管理中分配 API；菜单节点需在角色中分配菜单权限
+- **菜单标题显示英文**：当前 `cl_menu` 无独立标题字段，`/menu/all` 的 `meta.title` 使用菜单 `name`（种子中为英文路由标识），设计说明已将其记为已知限制；如需中文标题需扩展菜单模型/接口

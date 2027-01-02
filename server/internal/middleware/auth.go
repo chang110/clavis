@@ -28,6 +28,8 @@ type publicRoute struct {
 var publicRoutes = map[publicRoute]struct{}{
 	{method: http.MethodPost, path: "/api/v1/auth/login"}:   {},
 	{method: http.MethodPost, path: "/api/v1/auth/refresh"}: {},
+	// 登出不依赖有效 access token：凭 refresh Cookie 也能撤销会话并清除 Cookie。
+	{method: http.MethodPost, path: "/api/v1/auth/logout"}: {},
 }
 
 // currentRoute 返回当前请求命中处理器注册的路由模板（如 /api/v1/system/users/{id}）；

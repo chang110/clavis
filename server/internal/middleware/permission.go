@@ -21,7 +21,6 @@ import (
 // loginOnlyRoutes 是登录即可访问的精确白名单：key 为 "METHOD 完整路由模板"。
 var loginOnlyRoutes = map[string]struct{}{
 	"GET /api/v1/auth/codes":              {},
-	"POST /api/v1/auth/logout":            {},
 	"GET /api/v1/user/info":               {},
 	"GET /api/v1/menu/all":                {},
 	"GET /api/v1/system/stats":            {},

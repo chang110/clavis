@@ -9,8 +9,8 @@
 | 已有模块新增接口 | `server/api/<module>/v1/*.go`、`internal/controller/<module>/`、`internal/logic/<module>/` | 不改 `router.go`（`group.Bind` 自动注册）；新权限码改 `seed_<module>.go` | `docs/permissions.md`（若新增权限码）、`CHANGELOG.md` |
 | 新增后端模块 | 见「新增后端模块」10 步 | `internal/cmd/router.go` 的 `group.Bind` 加一行；`internal/bootstrap/seed/seed.go` 的 `All` 加一行 | `docs/database.md`、`docs/permissions.md`、`README.md`、`CHANGELOG.md` |
 | 新增数据表 | `server/manifest/sql/{mysql,sqlite}.sql` 两份 | `gf gen dao` | `docs/database.md` |
-| 新增前端页面 | `web/apps/web-ele/src/views/<module>/<page>/index.vue` | 后台「菜单管理」配 `component: /<module>/<page>/index`，或模块 seed | `docs/frontend.md`（仅约定变化时） |
-| 新增前端 API 调用 | `web/apps/web-ele/src/api/<module>/<entity>.ts` | — | — |
+| 新增前端页面 | `web/apps/web-ele/src/views/<module>/<page>/index.vue`（写「约定」头） | 后台「菜单管理」配 `component: /<module>/<page>/index`，或模块 seed | `docs/frontend.md`（仅约定变化时） |
+| 新增前端 API 调用 | `web/apps/web-ele/src/api/<module>/<entity>.ts`（写「约定」头） | — | — |
 | 新增权限码 | 模块 seed 的按钮节点 `permission` | 角色管理绑定 | `docs/permissions.md`（CI 校验） |
 | 新增配置项 | `server/manifest/config/config.yaml` + 读取处 | `server/.env.example` | `docs/configuration.md` |
 | 新增错误码 | `server/internal/consts/code.go` | — | `docs/architecture.md` |
@@ -32,7 +32,7 @@
 
 ## 新增后端模块（以 example 为范本）
 
-`example` 模块是阶段 3 落地的完整参照：`server/api/example/v1/article.go` → `internal/controller/example/` → `internal/logic/example/article.go` → `internal/service/example.go`，种子在 `internal/bootstrap/seed/seed_example.go`，端到端测试在 `server/internal/cmd/example_integration_test.go`。
+`example` 模块是后端与前端都完整的参照：后端 `server/api/example/v1/article.go` → `internal/controller/example/` → `internal/logic/example/article.go` → `internal/service/example.go`，种子在 `internal/bootstrap/seed/seed_example.go`，端到端测试在 `server/internal/cmd/example_integration_test.go`；前端页在 `web/apps/web-ele/src/views/example/article/index.vue`，API 在 `web/apps/web-ele/src/api/example/article.ts`。
 
 1. **表结构**：`server/manifest/sql/{mysql,sqlite}.sql` 同步加表（`CREATE TABLE IF NOT EXISTS`，字段 `snake_case`，主键/唯一键/索引显式命名，含 `created_at` / `updated_at`，软删除加 `deleted_at`）；两份 DDL 位置和列定义保持一致
 2. **生成数据层**：`cd server && gf gen dao` 生成 `internal/dao`、`internal/model/entity`、`internal/model/do`（生成文件不手改）；`entity.ClExampleArticle` 等字段以实际生成结果为准
@@ -49,7 +49,11 @@ func (c *ControllerV1) ArticleList(ctx context.Context, req *v1.ArticleListReq) 
 6. **登记路由**：`internal/cmd/router.go` 的 `group.Bind(...)` 加一行 `examplectl.NewV1()`（**全站唯一手工登记点**）；`router.go` 空白导入 `github.com/chang110/clavis/internal/logic`，确保 `init` 注册被执行。`g.Meta.path` 相对 `/api/v1`，不写 `/api/v1` 前缀
 7. **种子**：新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedExample`），写菜单/按钮权限/字典/示例数据；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）登记，依赖顺序由 `All` 顺序保证；种子必须幂等，唯一性判重考虑软删除行（如示例文章按 `title` + `Unscoped()` 判重）
 8. **测试**：补集成/逻辑测试；HTTP 集成测试复用 `server/internal/cmd` 中的 `startProductionTestServer`、`mustLogin`、`doSystemRequest` 等辅助，覆盖正常、参数校验、404/403、权限码与种子幂等
-9. **前端页面**（阶段 4）：`web/apps/web-ele/src/views/<module>/<entity>/index.vue` + `api/<module>/<entity>.ts`；菜单 `component` = `/<module>/<entity>/index`，或由模块 seed 写入
+9. **前端页面**：按现状新增页面与 API，并以 `system/user`、`example/article` 为范本：
+   - 页面 `web/apps/web-ele/src/views/<module>/<entity>/index.vue`，文件前 40 行写「约定」头，`defineOptions({ name: '<Module><Entity>' })`，按钮权限用 `v-access:code`（如 `views/system/user/index.vue`）
+   - API `web/apps/web-ele/src/api/<module>/<entity>.ts`，文件前 40 行写「约定」头，类型放文件内 `namespace`（如 `api/system/user.ts`、`api/example/article.ts`）
+   - 菜单在后台「菜单管理」新增（类型 `menu`，`component` = `/<module>/<entity>/index`，`name` 唯一），或由模块 seed 写入；前端路由由 `/menu/all` 动态下发，`router/access.ts` 通过 `import.meta.glob('../views/**/*.vue')` 自动收录视图，无需手改前端路由表
+   - 修改后执行 `cd web && npx -y pnpm@10.33.4 check:type && npx -y pnpm@10.33.4 build:ele`，涉及权限码时同步 `docs/permissions.md`
 10. **文档收口**：更新 `docs/database.md`、`docs/permissions.md`（若新增权限码）、`docs/architecture.md`（若改中间件/白名单/错误码）、`README.md` 功能清单、`CHANGELOG.md` 的 `Unreleased` 段
 
 ### 示例文件清单（example 模块）
@@ -99,16 +103,17 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 - 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；CORS/RequestLog/Response 必须全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），Auth/Permission 只挂在 `/api/v1` 分组
 - `RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；5xx 对外只返回通用文案，完整错误写日志
 - Auth 校验令牌/黑名单后实时查询 `cl_user`（未软删且 `status=1`）与启用角色，Permission 使用实时角色判权而非 access token 的 `roles` claims；禁用/软删/角色变更立即生效
-- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/auth/logout`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`；其余受保护接口未登记 `cl_api` 时默认返回 40300（fail-closed）
+- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记，当前为 `/auth/login`、`/auth/refresh`、`/auth/logout`（登出无有效 access token 也可凭 refresh Cookie 清理会话）；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`；其余受保护接口未登记 `cl_api` 时默认返回 40300（fail-closed）
 - `POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不包装 JSON），同时轮换 refresh Cookie；其余接口统一 `{code, message, data}`
 
 ## 新增前端页面
 
-1. 页面：`web/apps/web-ele/src/views/<module>/<page>/index.vue`
-2. API：`web/apps/web-ele/src/api/<module>/<page>.ts`（类型用 `namespace`）
+1. 页面：`web/apps/web-ele/src/views/<module>/<page>/index.vue`，文件前 40 行写「约定」头（职责/该改哪里/禁止事项/相关文档），参考 `views/system/user/index.vue`（列表+对话框+启停用/重置密码）与 `views/example/article/index.vue`（字典选项映射）
+2. API：`web/apps/web-ele/src/api/<module>/<page>.ts`，写「约定」头，类型用 `namespace`，参考 `api/system/user.ts`、`api/example/article.ts`；请求统一走 `requestClient`（自动解包 `data`），认证/刷新/登出在 `api/core/`
 3. 菜单：后台菜单管理新增（类型 `menu`，`component` = `/<module>/<page>/index`，`name` 唯一），或在模块 seed 声明
-4. 按钮权限：`v-access:code="'<module>:<page>:create'"`（权限码须先在菜单/按钮节点定义）
+4. 按钮权限：`v-access:code="'<module>:<page>:create'"`（权限码须先在菜单/按钮节点定义并同步 `docs/permissions.md`）
 5. 无需改前端路由：`router/access.ts` 通过 `import.meta.glob('../views/**/*.vue')` 自动收录，路由由 `/menu/all` 下发
+6. 检查：`cd web && npx -y pnpm@10.33.4 check:type && npx -y pnpm@10.33.4 build:ele`；页面清单、API 函数与偏好说明见 [前端开发指南](./frontend.md)
 
 ## 扩展自检清单
 
@@ -119,6 +124,7 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 - [ ] 两份 DDL 同步修改且幂等
 - [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
 - [ ] 新增逻辑有测试
+- [ ] 前端页面/API 改动已通过 `cd web && npx -y pnpm@10.33.4 check:type && npx -y pnpm@10.33.4 build:ele`
 - [ ] 关键文件（`api/*/v1/*.go`、`internal/controller/*/*.go`、`internal/logic/*/*.go`、`seed_*.go` 等）已写「约定」文件头
 - [ ] 生成文件（`internal/service`、`api/<module>/<module>.go`、`internal/dao`、`entity`、`do`）未手改
 - [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新

@@ -4,7 +4,7 @@
 
 ## 项目速览
 
-- 技术栈：后端 GoFrame v2（Go ≥ 1.25，`server/`）；前端 Vue Vben Admin 5.7 + Element Plus（`web/`，pnpm 11）
+- 技术栈：后端 GoFrame v2（Go ≥ 1.25，`server/`）；前端 Vue Vben Admin 5.7 + Element Plus（`web/`，pnpm 10.33.4，Node ^22.18.0 || ^24.0.0）
 - 端口：后端 `:8000`，前端开发 `:5777`；接口前缀 `/api/v1`
 - 响应体：`{code, message, data}`，`code=0` 成功；HTTP 401 未认证（触发前端刷新），HTTP 403 无权限
 - 数据表统一前缀 `cl_`；权限码 `模块:资源:动作`；刷新令牌 Cookie 名 `clavis_refresh_token`

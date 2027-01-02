@@ -154,8 +154,8 @@ func (s *sAuth) Refresh(ctx context.Context, req *v1.RefreshReq) (res *v1.Refres
 	return &v1.RefreshRes{}, nil
 }
 
-// Logout 吊销当前 access/refresh token 并清除 refresh Cookie；无效或缺失的令牌忽略，
-// 黑名单写入失败时返回错误且不清除 Cookie，避免未吊销却提示成功。
+// Logout 为公开接口：吊销可解析的 access/refresh token 并清除 refresh Cookie；无有效 access token 时
+// 仍可凭 refresh Cookie 撤销会话，无效或缺失的令牌忽略；黑名单写入失败时返回错误且不清除 Cookie，避免未吊销却提示成功。
 func (s *sAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRes, err error) {
 	r := g.RequestFromCtx(ctx)
 	if r != nil {

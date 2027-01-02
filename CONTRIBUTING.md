@@ -5,7 +5,7 @@
 ## 开发环境
 
 - Go ≥ 1.25（`GOTOOLCHAIN=auto` 可自动拉取工具链）
-- Node ^22.18 或 ^24.12，pnpm 11.16（`corepack enable`）
+- Node ^22.18.0 或 ^24.0.0，pnpm 10.33.4（`corepack enable` 或 `npx -y pnpm@10.33.4`）
 - MySQL 8（可选，默认用 SQLite）
 
 ## 开始开发
