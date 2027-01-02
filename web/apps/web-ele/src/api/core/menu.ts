@@ -8,9 +8,43 @@ import type { RouteRecordStringComponent } from '@vben/types';
 
 import { requestClient } from '#/api/request';
 
+export const MENU_TITLE_KEYS: Record<string, string> = {
+  Dashboard: 'menu.dashboard',
+  DashboardHome: 'menu.dashboardHome',
+  System: 'menu.system',
+  SystemUser: 'menu.systemUser',
+  SystemRole: 'menu.systemRole',
+  SystemMenu: 'menu.systemMenu',
+  SystemApi: 'menu.systemApi',
+  SystemDict: 'menu.systemDict',
+  Example: 'menu.example',
+  ExampleArticle: 'menu.exampleArticle',
+};
+
+function localizeMenuTitles(
+  items: RouteRecordStringComponent[],
+): RouteRecordStringComponent[] {
+  return items.map((item) => {
+    const next: RouteRecordStringComponent = { ...item };
+    if (next.meta) {
+      const title = next.meta.title;
+      if (typeof title === 'string' && MENU_TITLE_KEYS[title]) {
+        next.meta = { ...next.meta, title: MENU_TITLE_KEYS[title] };
+      }
+    }
+    if (Array.isArray(next.children)) {
+      next.children = localizeMenuTitles(next.children);
+    }
+    return next;
+  });
+}
+
 /**
  * 获取用户所有菜单
  */
 export async function getAllMenusApi() {
-  return requestClient.get<RouteRecordStringComponent[]>('/menu/all');
+  const menus = await requestClient.get<RouteRecordStringComponent[]>(
+    '/menu/all',
+  );
+  return localizeMenuTitles(menus);
 }

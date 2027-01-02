@@ -10,8 +10,9 @@ import type { FormInstance, FormRules } from 'element-plus';
 import type { ApiApi } from '#/api/system/api';
 import type { MenuApi } from '#/api/system/menu';
 import type { RoleApi } from '#/api/system/role';
+import { $t } from '#/locales';
 
-import { nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 
 import {
   ElButton,
@@ -34,6 +35,7 @@ import {
 } from 'element-plus';
 
 import { getApiListApi } from '#/api/system/api';
+import { MENU_TITLE_KEYS } from '#/api/core/menu';
 import { getMenuListApi } from '#/api/system/menu';
 import {
   createRoleApi,
@@ -87,16 +89,33 @@ const submitting = ref(false);
 const formRef = ref<FormInstance>();
 const form = reactive<RoleForm>(emptyForm());
 
-const rules: FormRules = {
+const rules = computed<FormRules>(() => ({
   code: [
-    { message: '请输入角色编码', required: true, trigger: 'blur' },
-    { max: 50, message: '角色编码长度不能超过50位', min: 2, trigger: 'blur' },
+    {
+      message: $t('page.system.role.codeRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 50,
+      message: $t('page.system.role.codeLength'),
+      min: 2,
+      trigger: 'blur',
+    },
   ],
   name: [
-    { message: '请输入角色名称', required: true, trigger: 'blur' },
-    { max: 50, message: '角色名称长度不能超过50位', trigger: 'blur' },
+    {
+      message: $t('page.system.role.nameRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 50,
+      message: $t('page.system.role.nameLength'),
+      trigger: 'blur',
+    },
   ],
-};
+}));
 
 const menuDialogVisible = ref(false);
 const menuTarget = ref<null | RoleApi.RoleItem>(null);
@@ -203,10 +222,10 @@ async function submitForm() {
     };
     if (isEdit.value) {
       await updateRoleApi(editId.value, payload);
-      ElMessage.success('更新成功');
+      ElMessage.success($t('page.common.updateSuccess'));
     } else {
       await createRoleApi(payload);
-      ElMessage.success('创建成功');
+      ElMessage.success($t('page.common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadRoles();
@@ -220,21 +239,36 @@ async function submitForm() {
 async function handleDelete(row: RoleApi.RoleItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除角色「' + row.name + '」吗？',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.system.role.deleteConfirm', { name: row.name }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteRoleApi(row.id);
-    ElMessage.success('删除成功');
+    ElMessage.success($t('page.common.deleteSuccess'));
     if (roles.value.length === 1 && query.page > 1) query.page -= 1;
     await loadRoles();
   } catch {
     // 请求层已提示
   }
+}
+
+function localizeMenuTree(items: MenuApi.MenuItem[]): MenuApi.MenuItem[] {
+  return items.map((item) => {
+    const titleKey = MENU_TITLE_KEYS[item.name];
+    return {
+      ...item,
+      children: item.children ? localizeMenuTree(item.children) : item.children,
+      name: titleKey ? $t(titleKey) : item.name,
+    };
+  });
 }
 
 function collectLeafMenuIds(items: MenuApi.MenuItem[]): number[] {
@@ -259,7 +293,7 @@ async function openMenuDialog(row: RoleApi.RoleItem) {
       getMenuListApi({}),
       getRoleMenusApi(row.id),
     ]);
-    menuOptions.value = tree;
+    menuOptions.value = localizeMenuTree(tree);
     await nextTick();
     // 只回显叶子节点：父节点若被直接勾选会级联勾选全部后代，导致只读角色被授予写按钮权限。
     const boundIds = new Set((binding.menuIds ?? []).map((id) => Number(id)));
@@ -284,7 +318,7 @@ async function submitMenus() {
   menuSubmitting.value = true;
   try {
     await updateRoleMenusApi(menuTarget.value.id, menuIds);
-    ElMessage.success('菜单分配成功');
+    ElMessage.success($t('page.system.role.menuAssignSuccess'));
     menuDialogVisible.value = false;
   } catch {
     // 请求层已提示
@@ -338,7 +372,7 @@ async function submitApis() {
   apiSubmitting.value = true;
   try {
     await updateRoleApisApi(apiTarget.value.id, apiIds);
-    ElMessage.success('接口分配成功');
+    ElMessage.success($t('page.system.role.apiAssignSuccess'));
     apiDialogVisible.value = false;
   } catch {
     // 请求层已提示
@@ -360,44 +394,44 @@ onMounted(() => {
           v-model="query.keyword"
           class="search-item"
           clearable
-          placeholder="搜索角色编码/名称"
+          :placeholder="$t('page.system.role.searchPlaceholder')"
           @keyup.enter="handleSearch"
         />
         <ElSelect
           v-model="query.status"
           class="search-item"
           clearable
-          placeholder="全部状态"
+          :placeholder="$t('page.common.allStatus')"
         >
-          <ElOption label="启用" :value="1" />
-          <ElOption label="禁用" :value="0" />
+          <ElOption :label="$t('page.common.enabled')" :value="1" />
+          <ElOption :label="$t('page.common.disabled')" :value="0" />
         </ElSelect>
-        <ElButton type="primary" @click="handleSearch">查询</ElButton>
-        <ElButton @click="handleReset">重置</ElButton>
+        <ElButton type="primary" @click="handleSearch">{{ $t('page.common.query') }}</ElButton>
+        <ElButton @click="handleReset">{{ $t('page.common.reset') }}</ElButton>
         <div class="search-spacer"></div>
         <ElButton v-access:code="'system:role:create'" type="primary" @click="openCreate">
-          新增角色
+          {{ $t('page.system.role.newRole') }}
         </ElButton>
       </div>
     </ElCard>
 
     <ElCard shadow="never" class="table-card">
       <ElTable v-loading="loading" :data="roles" border stripe>
-        <ElTableColumn label="角色编码" min-width="140" prop="code" />
-        <ElTableColumn label="角色名称" min-width="140" prop="name" />
-        <ElTableColumn label="排序" min-width="80" prop="sort" />
-        <ElTableColumn label="状态" min-width="90">
+        <ElTableColumn :label="$t('page.system.role.code')" min-width="140" prop="code" />
+        <ElTableColumn :label="$t('page.system.role.name')" min-width="140" prop="name" />
+        <ElTableColumn :label="$t('page.common.sort')" min-width="80" prop="sort" />
+        <ElTableColumn :label="$t('page.common.status')" min-width="90">
           <template #default="{ row }">
             <ElTag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="备注" min-width="180" prop="remark" show-overflow-tooltip />
-        <ElTableColumn label="创建时间" min-width="170">
+        <ElTableColumn :label="$t('page.common.remark')" min-width="180" prop="remark" show-overflow-tooltip />
+        <ElTableColumn :label="$t('page.common.createdAt')" min-width="170">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </ElTableColumn>
-        <ElTableColumn fixed="right" label="操作" width="330">
+        <ElTableColumn fixed="right" :label="$t('page.common.actions')" width="330">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -406,7 +440,7 @@ onMounted(() => {
                 type="primary"
                 @click="openEdit(row)"
               >
-                编辑
+                {{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:role:assign'"
@@ -414,7 +448,7 @@ onMounted(() => {
                 type="primary"
                 @click="openMenuDialog(row)"
               >
-                分配菜单
+                {{ $t('page.system.role.assignMenus') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:role:assign'"
@@ -422,7 +456,7 @@ onMounted(() => {
                 type="primary"
                 @click="openApiDialog(row)"
               >
-                分配接口
+                {{ $t('page.system.role.assignApis') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:role:delete'"
@@ -431,7 +465,7 @@ onMounted(() => {
                 type="danger"
                 @click="handleDelete(row)"
               >
-                删除
+                {{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -453,55 +487,57 @@ onMounted(() => {
 
     <ElDialog
       v-model="dialogVisible"
-      :title="isEdit ? '编辑角色' : '新增角色'"
+      :title="isEdit
+        ? $t('page.system.role.editRole')
+        : $t('page.system.role.newRoleTitle')"
       destroy-on-close
       width="520px"
       @closed="formRef?.clearValidate()"
     >
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="88px">
-        <ElFormItem label="角色编码" prop="code">
+        <ElFormItem :label="$t('page.system.role.code')" prop="code">
           <ElInput
             v-model="form.code"
             :disabled="isEdit && isBuiltin(editCode)"
             maxlength="50"
-            placeholder="如 operator"
+            :placeholder="$t('page.system.role.codePlaceholder')"
           />
         </ElFormItem>
-        <ElFormItem label="角色名称" prop="name">
-          <ElInput v-model="form.name" maxlength="50" placeholder="请输入角色名称" />
+        <ElFormItem :label="$t('page.system.role.name')" prop="name">
+          <ElInput v-model="form.name" maxlength="50" :placeholder="$t('page.system.role.namePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="排序" prop="sort">
+        <ElFormItem :label="$t('page.common.sort')" prop="sort">
           <ElInputNumber v-model="form.sort" :min="0" :step="1" controls-position="right" />
         </ElFormItem>
-        <ElFormItem label="状态" prop="status">
+        <ElFormItem :label="$t('page.common.status')" prop="status">
           <ElSwitch
             v-model="form.status"
             :active-value="1"
             :disabled="isEdit && editCode === 'super_admin'"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="禁用"
+            :active-text="$t('page.common.enabled')"
+            :inactive-text="$t('page.common.disabled')"
           />
         </ElFormItem>
-        <ElFormItem label="备注" prop="remark">
+        <ElFormItem :label="$t('page.common.remark')" prop="remark">
           <ElInput
             v-model="form.remark"
             :rows="2"
             maxlength="200"
-            placeholder="备注（可选）"
+            :placeholder="$t('page.common.remarkOptional')"
             type="textarea"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
+        <ElButton @click="dialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="submitting" type="primary" @click="submitForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>
 
-    <ElDialog v-model="menuDialogVisible" destroy-on-close title="分配菜单" width="480px">
+    <ElDialog v-model="menuDialogVisible" destroy-on-close :title="$t('page.system.role.assignMenus')" width="480px">
       <div v-loading="menuLoading" class="menu-tree-wrap">
         <ElTree
           v-if="menuOptions.length > 0"
@@ -512,17 +548,17 @@ onMounted(() => {
           node-key="id"
           show-checkbox
         />
-        <div v-else-if="!menuLoading" class="empty-tip">暂无菜单</div>
+        <div v-else-if="!menuLoading" class="empty-tip">{{ $t('page.system.role.noMenus') }}</div>
       </div>
       <template #footer>
-        <ElButton @click="menuDialogVisible = false">取消</ElButton>
+        <ElButton @click="menuDialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="menuSubmitting" type="primary" @click="submitMenus">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>
 
-    <ElDialog v-model="apiDialogVisible" destroy-on-close title="分配接口" width="860px">
+    <ElDialog v-model="apiDialogVisible" destroy-on-close :title="$t('page.system.role.assignApis')" width="860px">
       <ElTable
         v-if="apiRows.length > 0"
         ref="apiTableRef"
@@ -535,16 +571,16 @@ onMounted(() => {
         @selection-change="(rows: ApiApi.ApiItem[]) => (apiSelection = rows)"
       >
         <ElTableColumn type="selection" width="50" />
-        <ElTableColumn label="接口名称" min-width="150" prop="name" />
-        <ElTableColumn label="方法" min-width="90" prop="method" />
-        <ElTableColumn label="路径" min-width="220" prop="path" />
-        <ElTableColumn label="分组" min-width="100" prop="group" />
+        <ElTableColumn :label="$t('page.system.role.apiName')" min-width="150" prop="name" />
+        <ElTableColumn :label="$t('page.system.role.method')" min-width="90" prop="method" />
+        <ElTableColumn :label="$t('page.system.role.path')" min-width="220" prop="path" />
+        <ElTableColumn :label="$t('page.system.role.group')" min-width="100" prop="group" />
       </ElTable>
-      <div v-else-if="!apiLoading" class="empty-tip">暂无接口，请先同步接口</div>
+      <div v-else-if="!apiLoading" class="empty-tip">{{ $t('page.system.role.noApis') }}</div>
       <template #footer>
-        <ElButton @click="apiDialogVisible = false">取消</ElButton>
+        <ElButton @click="apiDialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="apiSubmitting" type="primary" @click="submitApis">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>

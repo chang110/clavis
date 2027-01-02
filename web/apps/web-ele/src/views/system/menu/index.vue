@@ -8,6 +8,7 @@
 import type { FormInstance, FormRules } from 'element-plus';
 
 import type { MenuApi } from '#/api/system/menu';
+import { $t } from '#/locales';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -63,10 +64,10 @@ interface ParentNode {
   name: string;
 }
 
-const TYPE_LABEL: Record<MenuApi.MenuType, string> = {
-  button: '按钮',
-  catalog: '目录',
-  menu: '菜单',
+const TYPE_LABEL_KEYS: Record<MenuApi.MenuType, string> = {
+  button: 'page.system.menu.typeButton',
+  catalog: 'page.system.menu.typeCatalog',
+  menu: 'page.system.menu.typeMenu',
 };
 
 const TYPE_TAG: Record<MenuApi.MenuType, 'danger' | 'info' | 'success' | 'warning'> = {
@@ -134,20 +135,28 @@ const parentOptions = computed<ParentNode[]>(() => [
   {
     children: toParentNodes(menuOptions.value, editId.value),
     id: 0,
-    name: '顶级菜单',
+    name: $t('page.system.menu.topMenu'),
   },
 ]);
 
-const rules: FormRules = {
+const rules = computed<FormRules>(() => ({
   name: [
-    { message: '请输入菜单名称', required: true, trigger: 'blur' },
-    { max: 50, message: '菜单名称不能超过50个字符', trigger: 'blur' },
+    {
+      message: $t('page.system.menu.nameRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 50,
+      message: $t('page.system.menu.nameLength'),
+      trigger: 'blur',
+    },
   ],
   path: [
     {
       validator: (_rule, value, callback) => {
         if (form.type !== 'button' && !String(value ?? '').trim()) {
-          callback(new Error('请输入路由地址'));
+          callback(new Error($t('page.system.menu.pathRequired')));
           return;
         }
         callback();
@@ -159,7 +168,7 @@ const rules: FormRules = {
     {
       validator: (_rule, value, callback) => {
         if (form.type === 'button' && !String(value ?? '').trim()) {
-          callback(new Error('请输入权限标识'));
+          callback(new Error($t('page.system.menu.permissionRequired')));
           return;
         }
         callback();
@@ -167,7 +176,7 @@ const rules: FormRules = {
       trigger: 'blur',
     },
   ],
-};
+}));
 
 function normalizeQuery() {
   return {
@@ -264,10 +273,10 @@ async function submitForm() {
     };
     if (isEdit.value) {
       await updateMenuApi(editId.value, payload);
-      ElMessage.success('更新成功');
+      ElMessage.success($t('page.common.updateSuccess'));
     } else {
       await createMenuApi(payload);
-      ElMessage.success('创建成功');
+      ElMessage.success($t('page.common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadMenus();
@@ -281,16 +290,20 @@ async function submitForm() {
 async function handleDelete(row: MenuApi.MenuItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除菜单「' + row.name + '」吗？',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.system.menu.deleteConfirm', { name: row.name }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteMenuApi(row.id);
-    ElMessage.success('删除成功');
+    ElMessage.success($t('page.common.deleteSuccess'));
     await loadMenus();
   } catch {
     // 请求层已提示（含存在子菜单提示）
@@ -310,23 +323,23 @@ onMounted(() => {
           v-model="query.keyword"
           class="search-item"
           clearable
-          placeholder="搜索菜单名称/路由/组件"
+          :placeholder="$t('page.system.menu.searchPlaceholder')"
           @keyup.enter="handleSearch"
         />
         <ElSelect
           v-model="query.status"
           class="search-item"
           clearable
-          placeholder="全部状态"
+          :placeholder="$t('page.common.allStatus')"
         >
-          <ElOption label="启用" :value="1" />
-          <ElOption label="禁用" :value="0" />
+          <ElOption :label="$t('page.common.enabled')" :value="1" />
+          <ElOption :label="$t('page.common.disabled')" :value="0" />
         </ElSelect>
-        <ElButton type="primary" @click="handleSearch">查询</ElButton>
-        <ElButton @click="handleReset">重置</ElButton>
+        <ElButton type="primary" @click="handleSearch">{{ $t('page.common.query') }}</ElButton>
+        <ElButton @click="handleReset">{{ $t('page.common.reset') }}</ElButton>
         <div class="search-spacer"></div>
         <ElButton v-access:code="'system:menu:create'" type="primary" @click="openCreate()">
-          新增菜单
+          {{ $t('page.system.menu.newMenu') }}
         </ElButton>
       </div>
     </ElCard>
@@ -341,27 +354,27 @@ onMounted(() => {
         default-expand-all
         row-key="id"
       >
-        <ElTableColumn label="菜单名称" min-width="180" prop="name" />
-        <ElTableColumn label="类型" min-width="80">
+        <ElTableColumn :label="$t('page.system.menu.name')" min-width="180" prop="name" />
+        <ElTableColumn :label="$t('page.system.menu.type')" min-width="80">
           <template #default="{ row }">
             <ElTag :type="TYPE_TAG[row.type as MenuApi.MenuType]">
-              {{ TYPE_LABEL[row.type as MenuApi.MenuType] }}
+              {{ $t(TYPE_LABEL_KEYS[row.type as MenuApi.MenuType]) }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="图标" min-width="120" prop="icon" />
-        <ElTableColumn label="组件" min-width="160" prop="component" />
-        <ElTableColumn label="权限标识" min-width="180" prop="permission" />
-        <ElTableColumn label="路由地址" min-width="130" prop="path" />
-        <ElTableColumn label="排序" min-width="70" prop="orderNo" />
-        <ElTableColumn label="状态" min-width="80">
+        <ElTableColumn :label="$t('page.system.menu.icon')" min-width="120" prop="icon" />
+        <ElTableColumn :label="$t('page.system.menu.component')" min-width="160" prop="component" />
+        <ElTableColumn :label="$t('page.system.menu.permission')" min-width="180" prop="permission" />
+        <ElTableColumn :label="$t('page.system.menu.path')" min-width="130" prop="path" />
+        <ElTableColumn :label="$t('page.common.sort')" min-width="70" prop="orderNo" />
+        <ElTableColumn :label="$t('page.common.status')" min-width="80">
           <template #default="{ row }">
             <ElTag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn fixed="right" label="操作" width="240">
+        <ElTableColumn fixed="right" :label="$t('page.common.actions')" width="240">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -370,7 +383,7 @@ onMounted(() => {
                 type="primary"
                 @click="openEdit(row)"
               >
-                编辑
+                {{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-if="row.type !== 'button'"
@@ -379,7 +392,7 @@ onMounted(() => {
                 type="primary"
                 @click="openCreate(row)"
               >
-                新增子节点
+                {{ $t('page.system.menu.newSub') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:menu:delete'"
@@ -387,7 +400,7 @@ onMounted(() => {
                 type="danger"
                 @click="handleDelete(row)"
               >
-                删除
+                {{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -397,99 +410,101 @@ onMounted(() => {
 
     <ElDialog
       v-model="dialogVisible"
-      :title="isEdit ? '编辑菜单' : '新增菜单'"
+      :title="isEdit
+        ? $t('page.system.menu.editMenu')
+        : $t('page.system.menu.newMenuTitle')"
       destroy-on-close
       width="600px"
       @closed="formRef?.clearValidate()"
     >
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="96px">
-        <ElFormItem label="父级菜单" prop="parentId">
+        <ElFormItem :label="$t('page.system.menu.parent')" prop="parentId">
           <ElTreeSelect
             v-model="form.parentId"
             :data="parentOptions"
             :props="{ children: 'children', label: 'name' }"
             check-strictly
             node-key="id"
-            placeholder="请选择父级菜单"
+            :placeholder="$t('page.system.menu.parentPlaceholder')"
             style="width: 100%"
           />
         </ElFormItem>
-        <ElFormItem label="菜单类型" prop="type">
+        <ElFormItem :label="$t('page.system.menu.menuType')" prop="type">
           <ElRadioGroup v-model="form.type">
-            <ElRadioButton value="catalog">目录</ElRadioButton>
-            <ElRadioButton value="menu">菜单</ElRadioButton>
-            <ElRadioButton value="button">按钮</ElRadioButton>
+            <ElRadioButton value="catalog">{{ $t('page.system.menu.typeCatalog') }}</ElRadioButton>
+            <ElRadioButton value="menu">{{ $t('page.system.menu.typeMenu') }}</ElRadioButton>
+            <ElRadioButton value="button">{{ $t('page.system.menu.typeButton') }}</ElRadioButton>
           </ElRadioGroup>
         </ElFormItem>
-        <ElFormItem label="菜单名称" prop="name">
-          <ElInput v-model="form.name" maxlength="50" placeholder="请输入菜单名称" />
+        <ElFormItem :label="$t('page.system.menu.name')" prop="name">
+          <ElInput v-model="form.name" maxlength="50" :placeholder="$t('page.system.menu.namePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="排序" prop="orderNo">
+        <ElFormItem :label="$t('page.common.sort')" prop="orderNo">
           <ElInputNumber v-model="form.orderNo" :min="0" :step="1" controls-position="right" />
         </ElFormItem>
-        <ElFormItem label="状态" prop="status">
+        <ElFormItem :label="$t('page.common.status')" prop="status">
           <ElSwitch
             v-model="form.status"
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="禁用"
+            :active-text="$t('page.common.enabled')"
+            :inactive-text="$t('page.common.disabled')"
           />
         </ElFormItem>
 
         <template v-if="form.type !== 'button'">
-          <ElFormItem label="路由地址" prop="path">
-            <ElInput v-model="form.path" placeholder="如 /system/user" />
+          <ElFormItem :label="$t('page.system.menu.path')" prop="path">
+            <ElInput v-model="form.path" :placeholder="$t('page.system.menu.pathPlaceholder')" />
           </ElFormItem>
-          <ElFormItem label="组件路径" prop="component">
-            <ElInput v-model="form.component" placeholder="如 /system/user/index" />
+          <ElFormItem :label="$t('page.system.menu.component')" prop="component">
+            <ElInput v-model="form.component" :placeholder="$t('page.system.menu.componentPlaceholder')" />
           </ElFormItem>
-          <ElFormItem v-if="form.type === 'catalog'" label="重定向" prop="redirect">
-            <ElInput v-model="form.redirect" placeholder="如 /system/user" />
+          <ElFormItem v-if="form.type === 'catalog'" :label="$t('page.system.menu.redirect')" prop="redirect">
+            <ElInput v-model="form.redirect" :placeholder="$t('page.system.menu.pathPlaceholder')" />
           </ElFormItem>
-          <ElFormItem label="图标" prop="icon">
-            <ElInput v-model="form.icon" placeholder="如 lucide:users" />
+          <ElFormItem :label="$t('page.system.menu.icon')" prop="icon">
+            <ElInput v-model="form.icon" :placeholder="$t('page.system.menu.iconPlaceholder')" />
           </ElFormItem>
-          <ElFormItem label="隐藏菜单" prop="hidden">
+          <ElFormItem :label="$t('page.system.menu.hidden')" prop="hidden">
             <ElSwitch
               v-model="form.hidden"
               :active-value="1"
               :inactive-value="0"
-              active-text="隐藏"
-              inactive-text="显示"
+              :active-text="$t('page.system.menu.hiddenTrue')"
+              :inactive-text="$t('page.system.menu.hiddenFalse')"
             />
           </ElFormItem>
         </template>
 
         <template v-if="form.type === 'menu'">
-          <ElFormItem label="页面缓存" prop="keepAlive">
+          <ElFormItem :label="$t('page.system.menu.keepAlive')" prop="keepAlive">
             <ElSwitch
               v-model="form.keepAlive"
               :active-value="1"
               :inactive-value="0"
-              active-text="缓存"
-              inactive-text="不缓存"
+              :active-text="$t('page.system.menu.keepAliveTrue')"
+              :inactive-text="$t('page.system.menu.keepAliveFalse')"
             />
           </ElFormItem>
-          <ElFormItem label="固定标签" prop="affixTab">
+          <ElFormItem :label="$t('page.system.menu.affixTab')" prop="affixTab">
             <ElSwitch
               v-model="form.affixTab"
               :active-value="1"
               :inactive-value="0"
-              active-text="固定"
-              inactive-text="不固定"
+              :active-text="$t('page.system.menu.affixTabTrue')"
+              :inactive-text="$t('page.system.menu.affixTabFalse')"
             />
           </ElFormItem>
         </template>
 
-        <ElFormItem v-if="form.type === 'button'" label="权限标识" prop="permission">
-          <ElInput v-model="form.permission" placeholder="如 system:user:create" />
+        <ElFormItem v-if="form.type === 'button'" :label="$t('page.system.menu.permission')" prop="permission">
+          <ElInput v-model="form.permission" :placeholder="$t('page.system.menu.permissionPlaceholder')" />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
+        <ElButton @click="dialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="submitting" type="primary" @click="submitForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>

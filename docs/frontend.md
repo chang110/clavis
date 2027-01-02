@@ -19,6 +19,7 @@ web/
 │   │   │   ├── dashboard/index.vue
 │   │   │   ├── system/{user,role,menu,api,dict}/index.vue
 │   │   │   └── example/article/index.vue
+│   │   ├── locales/             # 中英文语言包（langs/{zh-CN,en-US}/*.json，含 menu.json、page.json）
 │   │   ├── preferences.ts       # 项目偏好覆盖
 │   │   └── ...
 │   ├── .env.development         # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1、VITE_NITRO_MOCK=false、VITE_PORT=5777
@@ -83,6 +84,9 @@ web/
 | 文章管理 | `example:article:list`（表格区域）、`example:article:create`、`example:article:update`、`example:article:delete` |
 
 - 角色菜单分配回显只勾选叶子节点（过滤有 children 的父节点），避免父节点被直接勾选时级联勾选全部后代而误授予写按钮权限；保存时仍合并选中的半选父节点（`getCheckedKeys()` + `getHalfCheckedKeys()`）；后端 `GET /system/roles/{id}/menus` 返回 `{ menuIds: number[] }`、`GET /system/roles/{id}/apis` 返回 `{ apiIds: number[] }`
+- 国际化：中英文语言包位于 `apps/web-ele/src/locales/langs/{zh-CN,en-US}/`，按文件名为命名空间（`menu.json` → `menu.*`、`page.json` → `page.*`）；页面、布局、表单校验、弹窗、提示与权限菜单树文案统一使用 `$t(...)`，禁止在模板/脚本中硬编码中文界面文案，切换语言时表单校验与页面文案即时更新
+- 菜单标题本地化：后端 `/menu/all` 的 `meta.title` 取 `cl_menu.name`；前端 `api/core/menu.ts` 的 `MENU_TITLE_KEYS` 将内置 10 个菜单名（Dashboard、DashboardHome、System、SystemUser、SystemRole、SystemMenu、SystemApi、SystemDict、Example、ExampleArticle）映射为 `menu.*` i18n key，随中英文切换（侧边栏、面包屑、菜单管理树名均生效）；自定义菜单/未命中项原样显示 `meta.title`，菜单模型暂无多语言标题字段
+- 语言偏好持久化：顶栏语言下拉与登录页语言切换会写入偏好；修复 `packages/@core/preferences/src/preferences.ts` 的初始化合并顺序为「显式 overrides > 本地缓存 > 默认值」，刷新或直接访问路由后保持已选语言、主题等偏好
 - 安全基线：生产构建不包含第三方统计脚本，不生成/注入 window 运行时配置（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），应用配置只来自 Vite env；Pinia 持久化直接使用 `localStorage`（不依赖 SecureLS）；已删除上游 demo 路由、About/Profile 页面与 demos 语言包，当前未提供个人中心入口
 - 认证 API 的 `loginApi`、`refreshTokenApi` 与 `logoutApi` 均设置 `withCredentials: true`，跨域部署时能携带 `clavis_refresh_token` Cookie
 - 新增页面步骤见 [扩展指南](./extension.md#新增前端页面)
@@ -122,4 +126,4 @@ npx -y pnpm@10.33.4 build:ele                   # 构建 web-ele
 - **接口 401 循环**：确认 `server/.env` 或进程环境已设置 `jwt.secret`，且后端监听地址与 `vite.config.ts` 的代理目标 `http://127.0.0.1:8000` 一致
 - **跨域被拒**：默认只允许 `http://localhost:5777,http://127.0.0.1:5777`；使用其他端口时在 `cors.allowOrigins` 添加显式来源（不要用 `*`，`*` 不发送 credentials，refresh Cookie 无法携带）
 - **菜单/页面 403**：新接口需先同步 `cl_api` 并在角色管理中分配 API；菜单节点需在角色中分配菜单权限
-- **菜单标题显示英文**：当前 `cl_menu` 无独立标题字段，`/menu/all` 的 `meta.title` 使用菜单 `name`（种子中为英文路由标识），设计说明已将其记为已知限制；如需中文标题需扩展菜单模型/接口
+- **自定义菜单名称不随语言切换**：内置菜单已通过 `MENU_TITLE_KEYS` 映射 `menu.*` 支持中英文（种子中英文名仍会被翻译）；自定义菜单及按钮标题直接显示 `cl_menu.name` 原值，`cl_menu` 暂无多语言标题字段，如需多语言标题需扩展菜单模型/接口

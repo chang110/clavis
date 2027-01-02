@@ -14,6 +14,7 @@ import { useUserStore } from '@vben/stores';
 import { ElCard } from 'element-plus';
 
 import { getStatsApi } from '#/api/system/stats';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'Dashboard' });
 
@@ -22,18 +23,46 @@ const loading = ref(false);
 const stats = ref<null | StatsApi.Stats>(null);
 
 const displayName = computed(
-  () => userStore.userInfo?.realName || userStore.userInfo?.username || '管理员',
+  () =>
+    userStore.userInfo?.realName ||
+    userStore.userInfo?.username ||
+    $t('page.dashboard.defaultName'),
 );
 const avatar = computed(
   () => userStore.userInfo?.avatar || '/clavis-avatar.svg',
 );
 
 const cards = computed(() => [
-  { color: '#2563eb', key: 'userCount', label: '用户数', value: stats.value?.userCount ?? 0 },
-  { color: '#7c3aed', key: 'roleCount', label: '角色数', value: stats.value?.roleCount ?? 0 },
-  { color: '#0891b2', key: 'menuCount', label: '菜单数', value: stats.value?.menuCount ?? 0 },
-  { color: '#ea580c', key: 'apiCount', label: 'API 数', value: stats.value?.apiCount ?? 0 },
-  { color: '#16a34a', key: 'articleCount', label: '文章数', value: stats.value?.articleCount ?? 0 },
+  {
+    color: '#2563eb',
+    key: 'userCount',
+    label: $t('page.dashboard.userCount'),
+    value: stats.value?.userCount ?? 0,
+  },
+  {
+    color: '#7c3aed',
+    key: 'roleCount',
+    label: $t('page.dashboard.roleCount'),
+    value: stats.value?.roleCount ?? 0,
+  },
+  {
+    color: '#0891b2',
+    key: 'menuCount',
+    label: $t('page.dashboard.menuCount'),
+    value: stats.value?.menuCount ?? 0,
+  },
+  {
+    color: '#ea580c',
+    key: 'apiCount',
+    label: $t('page.dashboard.apiCount'),
+    value: stats.value?.apiCount ?? 0,
+  },
+  {
+    color: '#16a34a',
+    key: 'articleCount',
+    label: $t('page.dashboard.articleCount'),
+    value: stats.value?.articleCount ?? 0,
+  },
 ]);
 
 onMounted(async () => {
@@ -52,10 +81,10 @@ onMounted(async () => {
   <div class="dashboard-page">
     <ElCard shadow="never" class="welcome-card">
       <div class="welcome-inner">
-        <img :src="avatar" alt="用户头像" class="welcome-avatar" />
+        <img :src="avatar" :alt="$t('page.dashboard.avatarAlt')" class="welcome-avatar" />
         <div>
-          <h2 class="welcome-title">欢迎回来，{{ displayName }}</h2>
-          <p class="welcome-subtitle">Clavis 管理后台 · 今天也祝你工作顺利</p>
+          <h2 class="welcome-title">{{ $t('page.dashboard.welcome', { name: displayName }) }}</h2>
+          <p class="welcome-subtitle">{{ $t('page.dashboard.subtitle') }}</p>
         </div>
       </div>
     </ElCard>

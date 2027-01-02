@@ -83,7 +83,7 @@ export const useAuthStore = defineStore('auth', () => {
       await logoutApi();
     } catch {
       // 服务端撤销/清理 Cookie 失败时保留本地会话，避免出现本地已退出而服务端仍有效的假登出。
-      ElMessage.error('退出登录失败，请检查网络后重试');
+      ElMessage.error($t('page.auth.logoutFailed'));
       return false;
     }
     resetAllStores();

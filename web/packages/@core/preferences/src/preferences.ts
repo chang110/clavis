@@ -133,10 +133,12 @@ class PreferenceManager {
 
     // 加载缓存的偏好设置，并仅用缓存补齐初始化配置中未显式设置的字段
     const cachedPreferences = (await this.loadFromCache()) || {};
+    // 合并优先级：显式 overrides > 本地缓存 > 默认值，保证语言、主题等用户偏好刷新后保留
     const mergedPreference = merge(
       {},
-      this.initialPreferences, // 初始化配置优先，缓存仅补齐缺失字段
+      overrides,
       cachedPreferences,
+      defaultPreferences,
     );
 
     // 更新偏好设置

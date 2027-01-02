@@ -1,0 +1,12 @@
+{
+  "dashboard": "仪表盘",
+  "dashboardHome": "概览",
+  "system": "系统管理",
+  "systemUser": "用户管理",
+  "systemRole": "角色管理",
+  "systemMenu": "菜单管理",
+  "systemApi": "接口管理",
+  "systemDict": "字典管理",
+  "example": "示例",
+  "exampleArticle": "文章管理"
+}

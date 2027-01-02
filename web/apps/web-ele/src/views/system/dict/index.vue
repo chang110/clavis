@@ -9,7 +9,7 @@ import type { FormInstance, FormRules } from 'element-plus';
 
 import type { DictApi } from '#/api/system/dict';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import {
   ElButton,
@@ -19,7 +19,6 @@ import {
   ElFormItem,
   ElInput,
   ElInputNumber,
-  ElMessage,
   ElMessageBox,
   ElOption,
   ElPagination,
@@ -40,6 +39,7 @@ import {
   updateDictDataApi,
   updateDictTypeApi,
 } from '#/api/system/dict';
+import { $t } from '#/locales';
 
 interface TypeForm {
   code: string;
@@ -87,16 +87,16 @@ const typeSubmitting = ref(false);
 const typeFormRef = ref<FormInstance>();
 const typeForm = reactive<TypeForm>(emptyTypeForm());
 
-const typeRules: FormRules = {
+const typeRules = computed<FormRules>(() => ({
   code: [
-    { message: '请输入字典类型编码', required: true, trigger: 'blur' },
-    { max: 50, message: '类型编码不能超过50个字符', trigger: 'blur' },
+    { message: $t('page.system.dict.typeCodeRequired'), required: true, trigger: 'blur' },
+    { max: 50, message: $t('page.system.dict.typeCodeLength'), trigger: 'blur' },
   ],
   name: [
-    { message: '请输入字典类型名称', required: true, trigger: 'blur' },
-    { max: 50, message: '类型名称不能超过50个字符', trigger: 'blur' },
+    { message: $t('page.system.dict.typeNameRequired'), required: true, trigger: 'blur' },
+    { max: 50, message: $t('page.system.dict.typeNameLength'), trigger: 'blur' },
   ],
-};
+}));
 
 // 右侧：字典数据
 const dataLoading = ref(false);
@@ -125,16 +125,16 @@ const dataSubmitting = ref(false);
 const dataFormRef = ref<FormInstance>();
 const dataForm = reactive<DataForm>(emptyDataForm());
 
-const dataRules: FormRules = {
+const dataRules = computed<FormRules>(() => ({
   label: [
-    { message: '请输入字典标签', required: true, trigger: 'blur' },
-    { max: 100, message: '字典标签不能超过100个字符', trigger: 'blur' },
+    { message: $t('page.system.dict.labelRequired'), required: true, trigger: 'blur' },
+    { max: 100, message: $t('page.system.dict.labelLength'), trigger: 'blur' },
   ],
   value: [
-    { message: '请输入字典键值', required: true, trigger: 'blur' },
-    { max: 100, message: '字典键值不能超过100个字符', trigger: 'blur' },
+    { message: $t('page.system.dict.valueRequired'), required: true, trigger: 'blur' },
+    { max: 100, message: $t('page.system.dict.valueLength'), trigger: 'blur' },
   ],
-};
+}));
 
 function normalizeTypeQuery() {
   return {
@@ -283,11 +283,11 @@ async function submitTypeForm() {
     if (isTypeEdit.value) {
       const updated = await updateDictTypeApi(typeEditId.value, payload);
       savedId = updated.id;
-      ElMessage.success('更新成功');
+      $t('page.common.updateSuccess');
     } else {
       const created = await createDictTypeApi(payload);
       savedId = created.id;
-      ElMessage.success('创建成功');
+      $t('page.common.createSuccess');
     }
     typeDialogVisible.value = false;
     await loadTypes(savedId);
@@ -301,16 +301,20 @@ async function submitTypeForm() {
 async function handleTypeDelete(row: DictApi.DictTypeItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除字典类型「' + row.name + '」吗？该类型下的字典数据会被一并删除。',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.system.dict.deleteTypeConfirm', { name: row.name }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteDictTypeApi(row.id);
-    ElMessage.success('删除成功');
+    $t('page.common.deleteSuccess');
     if (selectedType.value?.id === row.id) selectedType.value = null;
     if (types.value.length === 1 && typeQuery.page > 1) typeQuery.page -= 1;
     await loadTypes();
@@ -357,10 +361,10 @@ async function submitDataForm() {
     };
     if (isDataEdit.value) {
       await updateDictDataApi(dataEditId.value, payload);
-      ElMessage.success('更新成功');
+      $t('page.common.updateSuccess');
     } else {
       await createDictDataApi(payload);
-      ElMessage.success('创建成功');
+      $t('page.common.createSuccess');
     }
     dataDialogVisible.value = false;
     await loadData();
@@ -374,16 +378,20 @@ async function submitDataForm() {
 async function handleDataDelete(row: DictApi.DictDataItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除字典数据「' + row.label + '」吗？',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.system.dict.deleteDataConfirm', { label: row.label }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteDictDataApi(row.id);
-    ElMessage.success('删除成功');
+    $t('page.common.deleteSuccess');
     if (dataList.value.length === 1 && dataQuery.page > 1) dataQuery.page -= 1;
     await loadData();
   } catch {
@@ -401,14 +409,14 @@ onMounted(() => {
     <ElCard class="type-panel" shadow="never">
       <template #header>
         <div class="panel-header">
-          <span class="panel-title">字典类型</span>
+          <span class="panel-title">{{ $t('page.system.dict.typeListTitle') }}</span>
           <ElButton
             v-access:code="'system:dict:create'"
             size="small"
             type="primary"
             @click="openTypeCreate"
           >
-            新增类型
+            {{ $t('page.system.dict.newType') }}
           </ElButton>
         </div>
       </template>
@@ -417,15 +425,15 @@ onMounted(() => {
         <ElInput
           v-model="typeQuery.keyword"
           clearable
-          placeholder="搜索类型编码/名称"
+          :placeholder="$t('page.system.dict.typeSearchPlaceholder')"
           @keyup.enter="handleTypeSearch"
         />
-        <ElSelect v-model="typeQuery.status" clearable placeholder="状态">
-          <ElOption label="启用" :value="1" />
-          <ElOption label="禁用" :value="0" />
+        <ElSelect v-model="typeQuery.status" clearable :placeholder="$t('page.common.status')">
+          <ElOption :label="$t('page.common.enabled')" :value="1" />
+          <ElOption :label="$t('page.common.disabled')" :value="0" />
         </ElSelect>
-        <ElButton type="primary" @click="handleTypeSearch">查询</ElButton>
-        <ElButton @click="handleTypeReset">重置</ElButton>
+        <ElButton type="primary" @click="handleTypeSearch">{{ $t('page.common.query') }}</ElButton>
+        <ElButton @click="handleTypeReset">{{ $t('page.common.reset') }}</ElButton>
       </div>
 
       <ElTable
@@ -437,16 +445,16 @@ onMounted(() => {
         row-key="id"
         @row-click="handleSelectType"
       >
-        <ElTableColumn label="类型编码" min-width="130" prop="code" />
-        <ElTableColumn label="类型名称" min-width="110" prop="name" />
-        <ElTableColumn label="状态" min-width="70">
+        <ElTableColumn :label="$t('page.system.dict.typeCode')" min-width="130" prop="code" />
+        <ElTableColumn :label="$t('page.system.dict.typeName')" min-width="110" prop="name" />
+        <ElTableColumn :label="$t('page.common.status')" min-width="70">
           <template #default="{ row }">
             <ElTag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="操作" width="110">
+        <ElTableColumn :label="$t('page.common.actions')" width="110">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -455,7 +463,7 @@ onMounted(() => {
                 type="primary"
                 @click.stop="openTypeEdit(row)"
               >
-                编辑
+{{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:dict:delete'"
@@ -463,7 +471,7 @@ onMounted(() => {
                 type="danger"
                 @click.stop="handleTypeDelete(row)"
               >
-                删除
+{{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -488,9 +496,9 @@ onMounted(() => {
       <template #header>
         <div class="panel-header">
           <div class="panel-title-wrap">
-            <span class="panel-title">字典数据</span>
+            <span class="panel-title">{{ $t('page.system.dict.dataListTitle') }}</span>
             <ElTag v-if="selectedType" type="primary">{{ selectedType.code }}</ElTag>
-            <span v-else class="panel-hint">请先在左侧选择字典类型</span>
+            <span v-else class="panel-hint">{{ $t('page.system.dict.selectTypeHint') }}</span>
           </div>
           <ElButton
             v-access:code="'system:dict:create'"
@@ -499,7 +507,7 @@ onMounted(() => {
             type="primary"
             @click="openDataCreate"
           >
-            新增数据
+            {{ $t('page.system.dict.newData') }}
           </ElButton>
         </div>
       </template>
@@ -509,37 +517,37 @@ onMounted(() => {
           v-model="dataQuery.keyword"
           :disabled="!selectedType"
           clearable
-          placeholder="搜索字典标签/键值"
+          :placeholder="$t('page.system.dict.dataSearchPlaceholder')"
           @keyup.enter="handleDataSearch"
         />
         <ElSelect
           v-model="dataQuery.status"
           :disabled="!selectedType"
           clearable
-          placeholder="状态"
+          :placeholder="$t('page.common.status')"
         >
-          <ElOption label="启用" :value="1" />
-          <ElOption label="禁用" :value="0" />
+          <ElOption :label="$t('page.common.enabled')" :value="1" />
+          <ElOption :label="$t('page.common.disabled')" :value="0" />
         </ElSelect>
         <ElButton :disabled="!selectedType" type="primary" @click="handleDataSearch">
-          查询
+          {{ $t('page.common.query') }}
         </ElButton>
-        <ElButton :disabled="!selectedType" @click="handleDataReset">重置</ElButton>
+        <ElButton :disabled="!selectedType" @click="handleDataReset">{{ $t('page.common.reset') }}</ElButton>
       </div>
 
       <ElTable v-loading="dataLoading" :data="dataList" border stripe>
-        <ElTableColumn label="字典标签" min-width="130" prop="label" />
-        <ElTableColumn label="字典键值" min-width="120" prop="value" />
-        <ElTableColumn label="排序" min-width="70" prop="sort" />
-        <ElTableColumn label="状态" min-width="80">
+        <ElTableColumn :label="$t('page.system.dict.dataLabel')" min-width="130" prop="label" />
+        <ElTableColumn :label="$t('page.system.dict.dataValue')" min-width="120" prop="value" />
+        <ElTableColumn :label="$t('page.common.sort')" min-width="70" prop="sort" />
+        <ElTableColumn :label="$t('page.common.status')" min-width="80">
           <template #default="{ row }">
             <ElTag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="备注" min-width="140" prop="remark" show-overflow-tooltip />
-        <ElTableColumn label="操作" width="120">
+        <ElTableColumn :label="$t('page.common.remark')" min-width="140" prop="remark" show-overflow-tooltip />
+        <ElTableColumn :label="$t('page.common.actions')" width="120">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -548,7 +556,7 @@ onMounted(() => {
                 type="primary"
                 @click="openDataEdit(row)"
               >
-                编辑
+{{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:dict:delete'"
@@ -556,7 +564,7 @@ onMounted(() => {
                 type="danger"
                 @click="handleDataDelete(row)"
               >
-                删除
+{{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -579,88 +587,88 @@ onMounted(() => {
 
     <ElDialog
       v-model="typeDialogVisible"
-      :title="isTypeEdit ? '编辑字典类型' : '新增字典类型'"
+      :title="isTypeEdit ? $t('page.system.dict.editType') : $t('page.system.dict.newTypeTitle')"
       destroy-on-close
       width="500px"
       @closed="typeFormRef?.clearValidate()"
     >
       <ElForm ref="typeFormRef" :model="typeForm" :rules="typeRules" label-width="88px">
-        <ElFormItem label="类型编码" prop="code">
-          <ElInput v-model="typeForm.code" maxlength="50" placeholder="如 article_category" />
+        <ElFormItem :label="$t('page.system.dict.typeCode')" prop="code">
+          <ElInput v-model="typeForm.code" maxlength="50" :placeholder="$t('page.system.dict.typeCodePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="类型名称" prop="name">
-          <ElInput v-model="typeForm.name" maxlength="50" placeholder="请输入类型名称" />
+        <ElFormItem :label="$t('page.system.dict.typeName')" prop="name">
+          <ElInput v-model="typeForm.name" maxlength="50" :placeholder="$t('page.system.dict.typeNamePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="状态" prop="status">
+        <ElFormItem :label="$t('page.common.status')" prop="status">
           <ElSwitch
             v-model="typeForm.status"
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="禁用"
+            :active-text="$t('page.common.enabled')"
+            :inactive-text="$t('page.common.disabled')"
           />
         </ElFormItem>
-        <ElFormItem label="备注" prop="remark">
+        <ElFormItem :label="$t('page.common.remark')" prop="remark">
           <ElInput
             v-model="typeForm.remark"
             :rows="2"
             maxlength="200"
-            placeholder="备注（可选）"
+            :placeholder="$t('page.common.remarkOptional')"
             type="textarea"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="typeDialogVisible = false">取消</ElButton>
+        <ElButton @click="typeDialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="typeSubmitting" type="primary" @click="submitTypeForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>
 
     <ElDialog
       v-model="dataDialogVisible"
-      :title="isDataEdit ? '编辑字典数据' : '新增字典数据'"
+      :title="isDataEdit ? $t('page.system.dict.editData') : $t('page.system.dict.newDataTitle')"
       destroy-on-close
       width="520px"
       @closed="dataFormRef?.clearValidate()"
     >
       <ElForm ref="dataFormRef" :model="dataForm" :rules="dataRules" label-width="88px">
-        <ElFormItem label="类型编码">
+        <ElFormItem :label="$t('page.system.dict.typeCode')">
           <ElInput :model-value="selectedType?.code ?? dataForm.typeCode" disabled />
         </ElFormItem>
-        <ElFormItem label="字典标签" prop="label">
-          <ElInput v-model="dataForm.label" maxlength="100" placeholder="如 技术" />
+        <ElFormItem :label="$t('page.system.dict.dataLabel')" prop="label">
+          <ElInput v-model="dataForm.label" maxlength="100" :placeholder="$t('page.system.dict.dataLabelPlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="字典键值" prop="value">
-          <ElInput v-model="dataForm.value" maxlength="100" placeholder="如 tech" />
+        <ElFormItem :label="$t('page.system.dict.dataValue')" prop="value">
+          <ElInput v-model="dataForm.value" maxlength="100" :placeholder="$t('page.system.dict.dataValuePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="排序" prop="sort">
+        <ElFormItem :label="$t('page.common.sort')" prop="sort">
           <ElInputNumber v-model="dataForm.sort" :min="0" :step="1" controls-position="right" />
         </ElFormItem>
-        <ElFormItem label="状态" prop="status">
+        <ElFormItem :label="$t('page.common.status')" prop="status">
           <ElSwitch
             v-model="dataForm.status"
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="禁用"
+            :active-text="$t('page.common.enabled')"
+            :inactive-text="$t('page.common.disabled')"
           />
         </ElFormItem>
-        <ElFormItem label="备注" prop="remark">
+        <ElFormItem :label="$t('page.common.remark')" prop="remark">
           <ElInput
             v-model="dataForm.remark"
             :rows="2"
             maxlength="200"
-            placeholder="备注（可选）"
+            :placeholder="$t('page.common.remarkOptional')"
             type="textarea"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dataDialogVisible = false">取消</ElButton>
+        <ElButton @click="dataDialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="dataSubmitting" type="primary" @click="submitDataForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>

@@ -8,8 +8,9 @@
 import type { FormInstance, FormRules } from 'element-plus';
 
 import type { ApiApi } from '#/api/system/api';
+import { $t } from '#/locales';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import {
   ElButton,
@@ -78,19 +79,37 @@ const submitting = ref(false);
 const formRef = ref<FormInstance>();
 const form = reactive<ApiForm>(emptyForm());
 
-const rules: FormRules = {
+const rules = computed<FormRules>(() => ({
   name: [
-    { message: '请输入接口名称', required: true, trigger: 'blur' },
-    { max: 100, message: '接口名称不能超过100个字符', trigger: 'blur' },
+    {
+      message: $t('page.system.api.nameRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 100,
+      message: $t('page.system.api.nameLength'),
+      trigger: 'blur',
+    },
   ],
-  method: [{ message: '请选择请求方法', required: true, trigger: 'change' }],
+  method: [
+    {
+      message: $t('page.system.api.methodRequired'),
+      required: true,
+      trigger: 'change',
+    },
+  ],
   path: [
-    { message: '请输入接口路径', required: true, trigger: 'blur' },
+    {
+      message: $t('page.system.api.pathRequired'),
+      required: true,
+      trigger: 'blur',
+    },
     {
       validator: (_rule, value, callback) => {
         const path = String(value ?? '').trim();
         if (!path.startsWith('/api/v1/')) {
-          callback(new Error('接口路径必须以 /api/v1/ 开头'));
+          callback(new Error($t('page.system.api.pathInvalid')));
           return;
         }
         callback();
@@ -98,7 +117,7 @@ const rules: FormRules = {
       trigger: 'blur',
     },
   ],
-};
+}));
 
 function normalizeQuery() {
   return {
@@ -174,7 +193,7 @@ async function handleSync() {
   try {
     const result = await syncApi();
     const added = result?.added ?? 0;
-    ElMessage.success('接口同步完成，新增 ' + added + ' 条');
+    ElMessage.success($t('page.system.api.syncSuccess', { count: added }));
     await loadApis();
   } catch {
     // 请求层已提示
@@ -218,10 +237,10 @@ async function submitForm() {
     };
     if (isEdit.value) {
       await updateApiApi(editId.value, payload);
-      ElMessage.success('更新成功');
+      ElMessage.success($t('page.common.updateSuccess'));
     } else {
       await createApiApi(payload);
-      ElMessage.success('创建成功');
+      ElMessage.success($t('page.common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadApis();
@@ -235,16 +254,20 @@ async function submitForm() {
 async function handleDelete(row: ApiApi.ApiItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除接口「' + row.name + '」吗？',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.system.api.deleteConfirm', { name: row.name }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteApiApi(row.id);
-    ElMessage.success('删除成功');
+    ElMessage.success($t('page.common.deleteSuccess'));
     if (apis.value.length === 1 && query.page > 1) query.page -= 1;
     await loadApis();
   } catch {
@@ -265,14 +288,14 @@ onMounted(() => {
           v-model="query.keyword"
           class="search-item"
           clearable
-          placeholder="搜索接口名称/路径"
+          :placeholder="$t('page.system.api.searchPlaceholder')"
           @keyup.enter="handleSearch"
         />
         <ElSelect
           v-model="query.method"
           class="search-item narrow"
           clearable
-          placeholder="请求方法"
+          :placeholder="$t('page.system.api.methodPlaceholder')"
         >
           <ElOption v-for="method in METHODS" :key="method" :label="method" :value="method" />
         </ElSelect>
@@ -280,40 +303,40 @@ onMounted(() => {
           v-model="query.group"
           class="search-item narrow"
           clearable
-          placeholder="分组"
+          :placeholder="$t('page.system.api.groupPlaceholder')"
           @keyup.enter="handleSearch"
         />
-        <ElButton type="primary" @click="handleSearch">查询</ElButton>
-        <ElButton @click="handleReset">重置</ElButton>
+        <ElButton type="primary" @click="handleSearch">{{ $t('page.common.query') }}</ElButton>
+        <ElButton @click="handleReset">{{ $t('page.common.reset') }}</ElButton>
         <div class="search-spacer"></div>
         <ElButton
           v-access:code="'system:api:sync'"
           :loading="syncing"
           @click="handleSync"
         >
-          同步接口
+          {{ $t('page.system.api.sync') }}
         </ElButton>
         <ElButton v-access:code="'system:api:create'" type="primary" @click="openCreate">
-          新增接口
+          {{ $t('page.system.api.newApi') }}
         </ElButton>
       </div>
     </ElCard>
 
     <ElCard shadow="never" class="table-card">
       <ElTable v-loading="loading" :data="apis" border stripe>
-        <ElTableColumn label="接口名称" min-width="170" prop="name" />
-        <ElTableColumn label="方法" min-width="90">
+        <ElTableColumn :label="$t('page.system.api.name')" min-width="170" prop="name" />
+        <ElTableColumn :label="$t('page.system.api.method')" min-width="90">
           <template #default="{ row }">
             <ElTag :type="methodTagType(row.method)">{{ row.method }}</ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="路径" min-width="260" prop="path" show-overflow-tooltip />
-        <ElTableColumn label="分组" min-width="100" prop="group" />
-        <ElTableColumn label="备注" min-width="160" prop="remark" show-overflow-tooltip />
-        <ElTableColumn label="创建时间" min-width="170">
+        <ElTableColumn :label="$t('page.system.api.pathColumn')" min-width="260" prop="path" show-overflow-tooltip />
+        <ElTableColumn :label="$t('page.system.api.group')" min-width="100" prop="group" />
+        <ElTableColumn :label="$t('page.common.remark')" min-width="160" prop="remark" show-overflow-tooltip />
+        <ElTableColumn :label="$t('page.common.createdAt')" min-width="170">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </ElTableColumn>
-        <ElTableColumn fixed="right" label="操作" width="160">
+        <ElTableColumn fixed="right" :label="$t('page.common.actions')" width="160">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -322,7 +345,7 @@ onMounted(() => {
                 type="primary"
                 @click="openEdit(row)"
               >
-                编辑
+                {{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:api:delete'"
@@ -330,7 +353,7 @@ onMounted(() => {
                 type="danger"
                 @click="handleDelete(row)"
               >
-                删除
+                {{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -352,17 +375,19 @@ onMounted(() => {
 
     <ElDialog
       v-model="dialogVisible"
-      :title="isEdit ? '编辑接口' : '新增接口'"
+      :title="isEdit
+        ? $t('page.system.api.editApi')
+        : $t('page.system.api.newApiTitle')"
       destroy-on-close
       width="560px"
       @closed="formRef?.clearValidate()"
     >
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="88px">
-        <ElFormItem label="接口名称" prop="name">
-          <ElInput v-model="form.name" maxlength="100" placeholder="请输入接口名称" />
+        <ElFormItem :label="$t('page.system.api.name')" prop="name">
+          <ElInput v-model="form.name" maxlength="100" :placeholder="$t('page.system.api.namePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="请求方法" prop="method">
-          <ElSelect v-model="form.method" placeholder="请选择请求方法" style="width: 100%">
+        <ElFormItem :label="$t('page.system.api.requestMethod')" prop="method">
+          <ElSelect v-model="form.method" :placeholder="$t('page.system.api.methodRequired')" style="width: 100%">
             <ElOption
               v-for="method in METHODS"
               :key="method"
@@ -371,26 +396,26 @@ onMounted(() => {
             />
           </ElSelect>
         </ElFormItem>
-        <ElFormItem label="接口路径" prop="path">
-          <ElInput v-model="form.path" placeholder="如 /api/v1/system/users" />
+        <ElFormItem :label="$t('page.system.api.path')" prop="path">
+          <ElInput v-model="form.path" :placeholder="$t('page.system.api.pathPlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="分组" prop="group">
-          <ElInput v-model="form.group" placeholder="留空由后端根据路径自动推导" />
+        <ElFormItem :label="$t('page.system.api.group')" prop="group">
+          <ElInput v-model="form.group" :placeholder="$t('page.system.api.groupAutoPlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="备注" prop="remark">
+        <ElFormItem :label="$t('page.common.remark')" prop="remark">
           <ElInput
             v-model="form.remark"
             :rows="2"
             maxlength="200"
-            placeholder="备注（可选）"
+            :placeholder="$t('page.common.remarkOptional')"
             type="textarea"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
+        <ElButton @click="dialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="submitting" type="primary" @click="submitForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>

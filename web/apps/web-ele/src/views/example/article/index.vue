@@ -10,7 +10,7 @@ import type { FormInstance, FormRules } from 'element-plus';
 import type { DictApi } from '#/api/system/dict';
 import type { ArticleApi } from '#/api/example/article';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import {
   ElButton,
@@ -19,7 +19,6 @@ import {
   ElForm,
   ElFormItem,
   ElInput,
-  ElMessage,
   ElMessageBox,
   ElOption,
   ElPagination,
@@ -38,6 +37,7 @@ import {
   getArticleListApi,
   updateArticleApi,
 } from '#/api/example/article';
+import { $t } from '#/locales';
 
 interface ArticleForm {
   author: string;
@@ -79,12 +79,12 @@ const submitting = ref(false);
 const formRef = ref<FormInstance>();
 const form = reactive<ArticleForm>(emptyForm());
 
-const rules: FormRules = {
+const rules = computed<FormRules>(() => ({
   title: [
-    { message: '请输入文章标题', required: true, trigger: 'blur' },
-    { max: 200, message: '文章标题不能超过200个字符', trigger: 'blur' },
+    { message: $t('page.example.article.titleRequired'), required: true, trigger: 'blur' },
+    { max: 200, message: $t('page.example.article.titleLength'), trigger: 'blur' },
   ],
-};
+}));
 
 function normalizeQuery() {
   return {
@@ -185,10 +185,10 @@ async function submitForm() {
     };
     if (isEdit.value) {
       await updateArticleApi(editId.value, payload);
-      ElMessage.success('更新成功');
+      $t('page.common.updateSuccess');
     } else {
       await createArticleApi(payload);
-      ElMessage.success('创建成功');
+      $t('page.common.createSuccess');
     }
     dialogVisible.value = false;
     await loadArticles();
@@ -202,16 +202,20 @@ async function submitForm() {
 async function handleDelete(row: ArticleApi.ArticleItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除文章「' + row.title + '」吗？',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.example.article.deleteConfirm', { title: row.title }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteArticleApi(row.id);
-    ElMessage.success('删除成功');
+    $t('page.common.deleteSuccess');
     if (articles.value.length === 1 && query.page > 1) query.page -= 1;
     await loadArticles();
   } catch {
@@ -232,14 +236,14 @@ onMounted(async () => {
           v-model="query.keyword"
           class="search-item"
           clearable
-          placeholder="搜索文章标题"
+          :placeholder="$t('page.example.article.searchPlaceholder')"
           @keyup.enter="handleSearch"
         />
         <ElSelect
           v-model="query.category"
           class="search-item narrow"
           clearable
-          placeholder="全部分类"
+          :placeholder="$t('page.example.article.allCategories')"
         >
           <ElOption
             v-for="item in categories"
@@ -248,37 +252,37 @@ onMounted(async () => {
             :value="item.value"
           />
         </ElSelect>
-        <ElSelect v-model="query.status" class="search-item narrow" clearable placeholder="全部状态">
-          <ElOption label="启用" :value="1" />
-          <ElOption label="禁用" :value="0" />
+        <ElSelect v-model="query.status" class="search-item narrow" clearable :placeholder="$t('page.common.allStatus')">
+          <ElOption :label="$t('page.common.enabled')" :value="1" />
+          <ElOption :label="$t('page.common.disabled')" :value="0" />
         </ElSelect>
-        <ElButton type="primary" @click="handleSearch">查询</ElButton>
-        <ElButton @click="handleReset">重置</ElButton>
+        <ElButton type="primary" @click="handleSearch">{{ $t('page.common.query') }}</ElButton>
+        <ElButton @click="handleReset">{{ $t('page.common.reset') }}</ElButton>
         <div class="search-spacer"></div>
         <ElButton v-access:code="'example:article:create'" type="primary" @click="openCreate">
-          新增文章
+          {{ $t('page.example.article.newArticle') }}
         </ElButton>
       </div>
     </ElCard>
 
     <ElCard v-access:code="'example:article:list'" shadow="never" class="table-card">
       <ElTable v-loading="loading" :data="articles" border stripe>
-        <ElTableColumn label="标题" min-width="220" prop="title" show-overflow-tooltip />
-        <ElTableColumn label="分类" min-width="110">
+        <ElTableColumn :label="$t('page.example.article.title')" min-width="220" prop="title" show-overflow-tooltip />
+        <ElTableColumn :label="$t('page.example.article.category')" min-width="110">
           <template #default="{ row }">{{ categoryLabel(row.category) }}</template>
         </ElTableColumn>
-        <ElTableColumn label="作者" min-width="110" prop="author" />
-        <ElTableColumn label="状态" min-width="80">
+        <ElTableColumn :label="$t('page.example.article.author')" min-width="110" prop="author" />
+        <ElTableColumn :label="$t('page.common.status')" min-width="80">
           <template #default="{ row }">
             <ElTag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="创建时间" min-width="170">
+        <ElTableColumn :label="$t('page.common.createdAt')" min-width="170">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </ElTableColumn>
-        <ElTableColumn fixed="right" label="操作" width="140">
+        <ElTableColumn fixed="right" :label="$t('page.common.actions')" width="140">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -287,7 +291,7 @@ onMounted(async () => {
                 type="primary"
                 @click="openEdit(row)"
               >
-                编辑
+                {{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-access:code="'example:article:delete'"
@@ -295,7 +299,7 @@ onMounted(async () => {
                 type="danger"
                 @click="handleDelete(row)"
               >
-                删除
+                {{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -317,20 +321,20 @@ onMounted(async () => {
 
     <ElDialog
       v-model="dialogVisible"
-      :title="isEdit ? '编辑文章' : '新增文章'"
+      :title="isEdit ? $t('page.example.article.editArticle') : $t('page.example.article.newArticleTitle')"
       destroy-on-close
       width="620px"
       @closed="formRef?.clearValidate()"
     >
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="88px">
-        <ElFormItem label="标题" prop="title">
-          <ElInput v-model="form.title" maxlength="200" placeholder="请输入文章标题" />
+        <ElFormItem :label="$t('page.example.article.title')" prop="title">
+          <ElInput v-model="form.title" maxlength="200" :placeholder="$t('page.example.article.titlePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="分类" prop="category">
+        <ElFormItem :label="$t('page.example.article.category')" prop="category">
           <ElSelect
             v-model="form.category"
             clearable
-            placeholder="请选择分类"
+            :placeholder="$t('page.example.article.categoryPlaceholder')"
             style="width: 100%"
           >
             <ElOption
@@ -341,31 +345,31 @@ onMounted(async () => {
             />
           </ElSelect>
         </ElFormItem>
-        <ElFormItem label="作者" prop="author">
-          <ElInput v-model="form.author" maxlength="50" placeholder="请输入作者" />
+        <ElFormItem :label="$t('page.example.article.author')" prop="author">
+          <ElInput v-model="form.author" maxlength="50" :placeholder="$t('page.example.article.authorPlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="状态" prop="status">
+        <ElFormItem :label="$t('page.common.status')" prop="status">
           <ElSwitch
             v-model="form.status"
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="禁用"
+            :active-text="$t('page.common.enabled')"
+            :inactive-text="$t('page.common.disabled')"
           />
         </ElFormItem>
-        <ElFormItem label="正文" prop="content">
+        <ElFormItem :label="$t('page.example.article.content')" prop="content">
           <ElInput
             v-model="form.content"
             :rows="6"
-            placeholder="请输入文章正文"
+            :placeholder="$t('page.example.article.contentPlaceholder')"
             type="textarea"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
+        <ElButton @click="dialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="submitting" type="primary" @click="submitForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>

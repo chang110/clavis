@@ -316,7 +316,7 @@ app:
 约定：
 
 - `component` 使用 `/模块/页面/index`（Vben 归一化后映射到 `web/apps/web-ele/src/views/<path>.vue`）；外链使用 `IFrameView`
-- `meta.title` 当前取 `cl_menu.name`（Vben i18n 未命中时原样显示）；`cl_menu` 暂无独立中文标题字段，中文标题需后续扩展菜单表与接口（已知限制，见 §7 阶段 4 说明）
+- `meta.title` 取 `cl_menu.name`；前端 `api/core/menu.ts` 通过 `MENU_TITLE_KEYS` 把内置 10 个菜单名映射为 `menu.*` i18n key 并随中英文切换（侧边栏、面包屑、角色菜单树一致）；自定义菜单/未命中项原样显示 `meta.title`，`cl_menu` 暂无多语言标题字段（已知限制，见 §7 阶段 4 说明）
 - `meta` 可选字段：`icon, order, affixTab, keepAlive, hideInMenu, menuVisibleWithForbidden`
 - 菜单排序按 `order_no`，`status=0` 的菜单不返回
 - 用户菜单 = 其所有启用角色的菜单并集；`super_admin` 返回全部启用菜单
@@ -370,6 +370,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 - Vite dev 代理：`/api` → `http://127.0.0.1:8000`（保留路径前缀，后端路由即 `/api/v1/...`）
 - 删除 `src/views/demos`、`src/router/routes/modules/vben.ts`（上游演示路由）、`src/views/_core/about`、`src/views/_core/profile` 与 demos 语言包等演示/个人中心残留
 - 安全基线（阶段 4 已落地）：生产构建移除第三方统计脚本与运行时 `window` 配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录与刷新请求均设置 `withCredentials: true`
+- 国际化（阶段 4 修复）：`apps/web-ele/src/locales/langs/{zh-CN,en-US}/` 增加 `menu.json`、`page.json` 等语言包，页面/布局/表头/按钮/弹窗/校验/提示统一 `$t(...)`；`api/core/menu.ts` 的 `MENU_TITLE_KEYS` 映射内置菜单标题；修正 `packages/@core/preferences/src/preferences.ts` 合并顺序为「显式 overrides > 本地缓存 > 默认值」，语言、主题等偏好刷新与直达 URL 后保留
 
 ### 5.2 API 层
 
@@ -395,7 +396,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 - 所有页面使用 Element Plus + Vben 表格/表单习惯；按钮使用 `v-access:code` 控制
 - 请求失败提示直接使用后端 `message`
 - 用户信息菜单区展示昵称/头像，支持退出登录；`logoutApi` 使用 `baseRequestClient` 并附带 `Authorization: Bearer <access>`
-- 落地说明（阶段 4）：以上 8 个页面及首页/登录页均已落地；角色分配菜单/接口后端分别返回 `{menuIds}` / `{apiIds}`，前端按包装对象解包；按钮权限码见 `docs/frontend.md`（共 27 个与种子一致）；菜单/面包屑标题当前为 `cl_menu.name`（英文路由标识），菜单模型暂无独立中文标题字段
+- 落地说明（阶段 4）：以上 8 个页面及首页/登录页均已落地；角色分配菜单/接口后端分别返回 `{menuIds}` / `{apiIds}`，前端按包装对象解包；按钮权限码见 `docs/frontend.md`（共 27 个与种子一致）；内置菜单/面包屑标题通过 `MENU_TITLE_KEYS` 本地化为 `menu.*`（中英文切换），自定义菜单显示 `cl_menu.name` 原值，菜单模型暂无多语言标题字段
 
 ## 6. 测试与 CI
 
@@ -449,7 +450,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
 | 6 | deploy 模板（`deploy/docker-compose.yml`、`Dockerfile.server`、`nginx.conf`） + 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
 
-> 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用；生产构建安全基线（移除统计脚本、运行时配置注入与 SecureLS）、删除上游演示路由/About/Profile、角色菜单只读叶子回显与 Node/pnpm 版本文档口径已同步校验；菜单标题当前取 `cl_menu.name` 为已知限制。
+> 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用；生产构建安全基线（移除统计脚本、运行时配置注入与 SecureLS）、删除上游演示路由/About/Profile、角色菜单只读叶子回显与 Node/pnpm 版本文档口径已同步校验；内置菜单标题已通过 `MENU_TITLE_KEYS` 支持中英文，自定义菜单仍按 `cl_menu.name` 原值显示（无多语言标题字段），偏好合并顺序已修正为刷新后保留语言等选择。
 > 阶段 5 已落地：设计 §6.4 第 5 步只读角色场景由 `TestAcceptanceReadonlyRole` 自动化覆盖（含 `homePath=/system/user` 断言）；文档按实现校对（配置行为标题、只读角色菜单/权限码说明、开发测试说明与路线图进度），`CHANGELOG.md` 的 `Unreleased` 整理阶段 5 条目（0.1.0 正式发布与部署模板留阶段 6）；真实 `db:init` 两次幂等、`smoke.sh` 与浏览器验收（管理员全页面 + 只读角色只读菜单/403）通过；验收缺陷已修复：`user/info.homePath` 动态取首个可访问页面路径、用户页无 `system:role:list` 不请求角色列表；记录见 `docs/superpowers/plans/2027-01-02-05-acceptance.md`。
 > 阶段 6 已落地：新增 `deploy/` Docker Compose 模板（MySQL 8 + 可选 Redis + server + Nginx web）、`Dockerfile.server`/`Dockerfile.web`、`.env.example` 与 `scripts/check-deploy.mjs`（`make deploy-check` 接入 CI `docs-check`）；`docs/deployment.md` 按实况重写，README/CONTRIBUTING/开发/配置/路线图/设计说明完成 0.1.0 定稿，`CHANGELOG.md` 归档 `0.1.0`（2027-01-02）；容器实栈与干净克隆走查通过（结果记录在阶段 6 计划），走查修复 Compose 入口/健康检查代理、Nginx 动态解析上游与 Dockerfile 外部 syntax 依赖，并同步部署文档与部署校验脚本。
 

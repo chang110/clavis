@@ -1,0 +1,12 @@
+{
+  "dashboard": "Dashboard",
+  "dashboardHome": "Overview",
+  "system": "System",
+  "systemUser": "Users",
+  "systemRole": "Roles",
+  "systemMenu": "Menus",
+  "systemApi": "APIs",
+  "systemDict": "Dictionaries",
+  "example": "Examples",
+  "exampleArticle": "Articles"
+}

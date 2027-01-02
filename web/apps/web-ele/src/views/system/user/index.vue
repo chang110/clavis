@@ -9,8 +9,9 @@ import type { FormInstance, FormRules } from 'element-plus';
 
 import type { RoleApi } from '#/api/system/role';
 import type { UserApi } from '#/api/system/user';
+import { $t } from '#/locales';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccessStore } from '@vben/stores';
 
@@ -97,29 +98,62 @@ const submitting = ref(false);
 const formRef = ref<FormInstance>();
 const form = reactive<UserForm>(emptyForm());
 
-const rules: FormRules = {
+const rules = computed<FormRules>(() => ({
   username: [
-    { message: '请输入用户名', required: true, trigger: 'blur' },
-    { max: 32, message: '用户名长度必须在3到32位之间', min: 3, trigger: 'blur' },
+    {
+      message: $t('page.system.user.usernameRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 32,
+      message: $t('page.system.user.usernameLength'),
+      min: 3,
+      trigger: 'blur',
+    },
   ],
   password: [
-    { message: '请输入密码', required: true, trigger: 'blur' },
-    { max: 64, message: '密码长度必须在6到64位之间', min: 6, trigger: 'blur' },
+    {
+      message: $t('page.system.user.passwordRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 64,
+      message: $t('page.system.user.passwordLength'),
+      min: 6,
+      trigger: 'blur',
+    },
   ],
-  email: [{ message: '请输入正确的邮箱地址', trigger: 'blur', type: 'email' }],
-};
+  email: [
+    {
+      message: $t('page.system.user.emailInvalid'),
+      trigger: 'blur',
+      type: 'email',
+    },
+  ],
+}));
 
 const resetVisible = ref(false);
 const resetTarget = ref<null | UserApi.UserItem>(null);
 const resetSubmitting = ref(false);
 const resetFormRef = ref<FormInstance>();
 const resetForm = reactive({ password: '' });
-const resetRules: FormRules = {
+const resetRules = computed<FormRules>(() => ({
   password: [
-    { message: '请输入新密码', required: true, trigger: 'blur' },
-    { max: 64, message: '密码长度必须在6到64位之间', min: 6, trigger: 'blur' },
+    {
+      message: $t('page.system.user.newPasswordRequired'),
+      required: true,
+      trigger: 'blur',
+    },
+    {
+      max: 64,
+      message: $t('page.system.user.passwordLength'),
+      min: 6,
+      trigger: 'blur',
+    },
   ],
-};
+}));
 
 function normalizeQuery() {
   return {
@@ -230,7 +264,7 @@ async function submitForm() {
         roleIds: form.roleIds,
         status: form.status,
       });
-      ElMessage.success('更新成功');
+      ElMessage.success($t('page.common.updateSuccess'));
     } else {
       await createUserApi({
         avatar: form.avatar.trim(),
@@ -243,7 +277,7 @@ async function submitForm() {
         status: form.status,
         username: form.username.trim(),
       });
-      ElMessage.success('创建成功');
+      ElMessage.success($t('page.common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadUsers();
@@ -262,7 +296,11 @@ async function handleStatusChange(
   try {
     await updateUserStatusApi(row.id, nextStatus);
     row.status = nextStatus;
-    ElMessage.success(nextStatus === 1 ? '已启用' : '已禁用');
+    ElMessage.success(
+      nextStatus === 1
+        ? $t('page.system.user.statusEnabled')
+        : $t('page.system.user.statusDisabled'),
+    );
   } catch {
     // 请求层已提示，开关保持原状态
   }
@@ -281,7 +319,7 @@ async function submitReset() {
   resetSubmitting.value = true;
   try {
     await resetUserPasswordApi(resetTarget.value.id, resetForm.password);
-    ElMessage.success('密码重置成功');
+    ElMessage.success($t('page.system.user.resetSuccess'));
     resetVisible.value = false;
   } catch {
     // 请求层已提示
@@ -293,16 +331,20 @@ async function submitReset() {
 async function handleDelete(row: UserApi.UserItem) {
   try {
     await ElMessageBox.confirm(
-      '确认删除用户「' + row.username + '」吗？',
-      '提示',
-      { cancelButtonText: '取消', confirmButtonText: '删除', type: 'warning' },
+      $t('page.system.user.deleteConfirm', { name: row.username }),
+      $t('page.common.tip'),
+      {
+        cancelButtonText: $t('page.common.cancel'),
+        confirmButtonText: $t('page.common.delete'),
+        type: 'warning',
+      },
     );
   } catch {
     return;
   }
   try {
     await deleteUserApi(row.id);
-    ElMessage.success('删除成功');
+    ElMessage.success($t('page.common.deleteSuccess'));
     if (users.value.length === 1 && query.page > 1) query.page -= 1;
     await loadUsers();
   } catch {
@@ -323,32 +365,32 @@ onMounted(async () => {
           v-model="query.keyword"
           class="search-item"
           clearable
-          placeholder="搜索用户名/昵称/邮箱/手机号"
+          :placeholder="$t('page.system.user.searchPlaceholder')"
           @keyup.enter="handleSearch"
         />
         <ElSelect
           v-model="query.status"
           class="search-item"
           clearable
-          placeholder="全部状态"
+          :placeholder="$t('page.common.allStatus')"
         >
-          <ElOption label="启用" :value="1" />
-          <ElOption label="禁用" :value="0" />
+          <ElOption :label="$t('page.common.enabled')" :value="1" />
+          <ElOption :label="$t('page.common.disabled')" :value="0" />
         </ElSelect>
-        <ElButton type="primary" @click="handleSearch">查询</ElButton>
-        <ElButton @click="handleReset">重置</ElButton>
+        <ElButton type="primary" @click="handleSearch">{{ $t('page.common.query') }}</ElButton>
+        <ElButton @click="handleReset">{{ $t('page.common.reset') }}</ElButton>
         <div class="search-spacer"></div>
         <ElButton v-access:code="'system:user:create'" type="primary" @click="openCreate">
-          新增用户
+          {{ $t('page.system.user.newUser') }}
         </ElButton>
       </div>
     </ElCard>
 
     <ElCard shadow="never" class="table-card">
       <ElTable v-loading="loading" :data="users" border stripe>
-        <ElTableColumn label="用户名" min-width="120" prop="username" />
-        <ElTableColumn label="昵称" min-width="120" prop="nickname" />
-        <ElTableColumn label="角色" min-width="160">
+        <ElTableColumn :label="$t('page.system.user.username')" min-width="120" prop="username" />
+        <ElTableColumn :label="$t('page.system.user.nickname')" min-width="120" prop="nickname" />
+        <ElTableColumn :label="$t('page.system.user.role')" min-width="160">
           <template #default="{ row }">
             <ElTag
               v-for="roleId in row.roleIds"
@@ -361,13 +403,13 @@ onMounted(async () => {
             <span v-if="row.roleIds.length === 0">-</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="邮箱" min-width="180" prop="email" />
-        <ElTableColumn label="手机号" min-width="130" prop="phone" />
-        <ElTableColumn label="状态" min-width="140">
+        <ElTableColumn :label="$t('page.system.user.email')" min-width="180" prop="email" />
+        <ElTableColumn :label="$t('page.system.user.phone')" min-width="130" prop="phone" />
+        <ElTableColumn :label="$t('page.common.status')" min-width="140">
           <template #default="{ row }">
             <div class="status-cell">
               <ElTag :type="row.status === 1 ? 'success' : 'info'">
-                {{ row.status === 1 ? '启用' : '禁用' }}
+                {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
               </ElTag>
               <ElSwitch
                 v-access:code="'system:user:update'"
@@ -378,10 +420,10 @@ onMounted(async () => {
             </div>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="创建时间" min-width="170">
+        <ElTableColumn :label="$t('page.common.createdAt')" min-width="170">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </ElTableColumn>
-        <ElTableColumn fixed="right" label="操作" width="260">
+        <ElTableColumn fixed="right" :label="$t('page.common.actions')" width="260">
           <template #default="{ row }">
             <div class="action-cell">
               <ElButton
@@ -390,7 +432,7 @@ onMounted(async () => {
                 type="primary"
                 @click="openEdit(row)"
               >
-                编辑
+                {{ $t('page.common.edit') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:user:reset-password'"
@@ -398,7 +440,7 @@ onMounted(async () => {
                 type="primary"
                 @click="openReset(row)"
               >
-                重置密码
+                {{ $t('page.system.user.resetPassword') }}
               </ElButton>
               <ElButton
                 v-access:code="'system:user:delete'"
@@ -407,7 +449,7 @@ onMounted(async () => {
                 type="danger"
                 @click="handleDelete(row)"
               >
-                删除
+                {{ $t('page.common.delete') }}
               </ElButton>
             </div>
           </template>
@@ -429,42 +471,44 @@ onMounted(async () => {
 
     <ElDialog
       v-model="dialogVisible"
-      :title="isEdit ? '编辑用户' : '新增用户'"
+      :title="isEdit
+        ? $t('page.system.user.editUser')
+        : $t('page.system.user.newUserTitle')"
       destroy-on-close
       width="560px"
       @closed="formRef?.clearValidate()"
     >
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="88px">
-        <ElFormItem v-if="!isEdit" label="用户名" prop="username">
-          <ElInput v-model="form.username" maxlength="32" placeholder="3-32 位用户名" />
+        <ElFormItem v-if="!isEdit" :label="$t('page.system.user.username')" prop="username">
+          <ElInput v-model="form.username" maxlength="32" :placeholder="$t('page.system.user.usernamePlaceholder')" />
         </ElFormItem>
-        <ElFormItem v-if="!isEdit" label="密码" prop="password">
+        <ElFormItem v-if="!isEdit" :label="$t('page.system.user.password')" prop="password">
           <ElInput
             v-model="form.password"
             maxlength="64"
-            placeholder="6-64 位密码"
+            :placeholder="$t('page.system.user.passwordPlaceholder')"
             show-password
             type="password"
           />
         </ElFormItem>
-        <ElFormItem label="昵称" prop="nickname">
-          <ElInput v-model="form.nickname" placeholder="请输入昵称" />
+        <ElFormItem :label="$t('page.system.user.nickname')" prop="nickname">
+          <ElInput v-model="form.nickname" :placeholder="$t('page.system.user.nicknamePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="头像" prop="avatar">
-          <ElInput v-model="form.avatar" placeholder="头像地址（可选）" />
+        <ElFormItem :label="$t('page.system.user.avatar')" prop="avatar">
+          <ElInput v-model="form.avatar" :placeholder="$t('page.system.user.avatarPlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="邮箱" prop="email">
-          <ElInput v-model="form.email" placeholder="请输入邮箱" />
+        <ElFormItem :label="$t('page.system.user.email')" prop="email">
+          <ElInput v-model="form.email" :placeholder="$t('page.system.user.emailPlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="手机号" prop="phone">
-          <ElInput v-model="form.phone" placeholder="请输入手机号" />
+        <ElFormItem :label="$t('page.system.user.phone')" prop="phone">
+          <ElInput v-model="form.phone" :placeholder="$t('page.system.user.phonePlaceholder')" />
         </ElFormItem>
-        <ElFormItem label="角色" prop="roleIds">
+        <ElFormItem :label="$t('page.system.user.role')" prop="roleIds">
           <ElSelect
             v-model="form.roleIds"
             collapse-tags
             multiple
-            placeholder="请选择角色"
+            :placeholder="$t('page.system.user.rolePlaceholder')"
             style="width: 100%"
           >
             <ElOption
@@ -475,55 +519,55 @@ onMounted(async () => {
             />
           </ElSelect>
         </ElFormItem>
-        <ElFormItem label="状态" prop="status">
+        <ElFormItem :label="$t('page.common.status')" prop="status">
           <ElSwitch
             v-model="form.status"
             :active-value="1"
             :disabled="isEdit && editUsername === 'admin'"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="禁用"
+            :active-text="$t('page.common.enabled')"
+            :inactive-text="$t('page.common.disabled')"
           />
         </ElFormItem>
-        <ElFormItem label="备注" prop="remark">
+        <ElFormItem :label="$t('page.common.remark')" prop="remark">
           <ElInput
             v-model="form.remark"
             :rows="2"
             maxlength="200"
-            placeholder="备注（可选）"
+            :placeholder="$t('page.common.remarkOptional')"
             type="textarea"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
+        <ElButton @click="dialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="submitting" type="primary" @click="submitForm">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>
 
-    <ElDialog v-model="resetVisible" destroy-on-close title="重置密码" width="420px">
+    <ElDialog v-model="resetVisible" destroy-on-close :title="$t('page.system.user.resetTitle')" width="420px">
       <ElForm
         ref="resetFormRef"
         :model="resetForm"
         :rules="resetRules"
         label-width="80px"
       >
-        <ElFormItem label="新密码" prop="password">
+        <ElFormItem :label="$t('page.system.user.newPassword')" prop="password">
           <ElInput
             v-model="resetForm.password"
             maxlength="64"
-            placeholder="6-64 位新密码"
+            :placeholder="$t('page.system.user.newPasswordPlaceholder')"
             show-password
             type="password"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="resetVisible = false">取消</ElButton>
+        <ElButton @click="resetVisible = false">{{ $t('page.common.cancel') }}</ElButton>
         <ElButton :loading="resetSubmitting" type="primary" @click="submitReset">
-          确定
+          {{ $t('page.common.confirm') }}
         </ElButton>
       </template>
     </ElDialog>

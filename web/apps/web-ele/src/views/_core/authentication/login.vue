@@ -52,8 +52,8 @@ const formSchema = computed((): VbenFormSchema[] => {
     :show-register="false"
     :show-remember-me="false"
     :show-third-party-login="false"
-    sub-title="请输入账号和密码进入管理后台"
-    title="欢迎登录 Clavis"
+    :sub-title="$t('page.auth.welcomeSubtitle')"
+    :title="$t('page.auth.welcomeTitle')"
     @submit="authStore.authLogin"
   />
 </template>
