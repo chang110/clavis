@@ -52,3 +52,4 @@
 - 处理阶段 4 PR 评审：`POST /api/v1/auth/logout` 改为公开接口，access token 缺失/失效时仍可凭 refresh Cookie 撤销并清 Cookie，前端登出仅在后端成功后清空本地状态、失败时提示并保留会话；`.env.development`/`.env.production` 显式声明 `VITE_APP_TITLE`/`VITE_APP_NAMESPACE`；删除残留的 `.gitpod.yml` 与引用已删 `playground/dist` 的 `web/scripts/deploy`（移除 `build:docker` 脚本）；同步前端/架构/后端/权限/扩展文档与设计说明
 - 阶段 5 整分支评审修复：`TestAcceptanceReadonlyRole` 增强 `menu/all` 断言（校验 `SystemUser` 无子节点，按钮节点不进入路由树），移除无效的 `Name == button` 检查
 - 阶段 5 浏览器验收修复：只读角色登录原固定跳转 `/dashboard/index` 导致 404，改为按当前角色可见菜单动态计算 `user/info.homePath`（首个可访问非隐藏页面，缺省 `/dashboard/index`，新增 `firstMenuPath` 单测）；只读用户访问用户管理页时若无 `system:role:list` 则跳过角色列表请求并回退显示角色 ID，避免多余 403
+- 处理阶段 5 PR 评审：`firstMenuPath` 先遍历子节点再跳过隐藏节点自身，隐藏目录下的可见子页面可正确作为首页路径并补充单测；修正配置文档中 `VITE_APP_TITLE` / `VITE_APP_NAMESPACE` 的配置文件来源（仅 `.env.development` / `.env.production`，`.env` 被忽略）

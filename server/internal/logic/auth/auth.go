@@ -393,13 +393,13 @@ func firstMenuPath(records []*model.RouterRecord, parentPath string) string {
 			continue
 		}
 		fullPath := joinMenuPath(parentPath, rec.Path)
-		if rec.Meta != nil && rec.Meta.HideInMenu {
-			continue
-		}
 		if len(rec.Children) > 0 {
 			if path := firstMenuPath(rec.Children, fullPath); path != "" {
 				return path
 			}
+		}
+		if rec.Meta != nil && rec.Meta.HideInMenu {
+			continue
 		}
 		if rec.Component != "" && fullPath != "" {
 			return fullPath

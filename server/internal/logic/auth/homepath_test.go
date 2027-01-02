@@ -38,6 +38,14 @@ func TestFirstMenuPath(t *testing.T) {
 			want: "/custom/article",
 		},
 		{
+			name: "hidden catalog still exposes visible child",
+			records: []*model.RouterRecord{{
+				Name: "HiddenCatalog", Path: "/hidden", Meta: &model.RouterMeta{HideInMenu: true},
+				Children: []*model.RouterRecord{{Name: "VisibleChild", Path: "child", Component: "/hidden/child"}},
+			}},
+			want: "/hidden/child",
+		},
+		{
 			name:    "no accessible page",
 			records: []*model.RouterRecord{{Name: "System", Path: "/system"}},
 			want:    "",

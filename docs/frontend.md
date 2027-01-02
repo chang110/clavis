@@ -23,7 +23,6 @@ web/
 │   │   └── ...
 │   ├── .env.development         # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1、VITE_NITRO_MOCK=false、VITE_PORT=5777
 │   ├── .env.production          # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1
-│   ├── .env                     # 共享默认 VITE_APP_TITLE / VITE_APP_NAMESPACE，不含运行时配置注入或安全密钥
 │   ├── public/                  # clavis-logo.svg、clavis-avatar.svg 等静态资源
 │   ├── vite.config.ts           # 开发代理 /api -> http://127.0.0.1:8000
 │   └── package.json
@@ -33,6 +32,8 @@ web/
 ├── README.md                    # 上游基线、裁剪与修改清单、同步上游方法
 └── LICENSE                      # 上游 Vben MIT 许可证（必须保留）
 ```
+
+`web/apps/web-ele/.env` 被根 `.gitignore` 忽略，仅用于本机覆盖、不纳入版本控制；仓库内默认值由 `.env.development` / `.env.production` 提供。
 
 环境要求：Node `^22.18.0 || ^24.0.0`（Vben v5.7.0 `engines`），pnpm `10.33.4`（`packageManager` 字段；可用 `corepack enable` 或 `npx -y pnpm@10.33.4`）。
 

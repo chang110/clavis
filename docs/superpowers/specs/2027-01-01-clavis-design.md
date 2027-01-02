@@ -206,7 +206,7 @@ app:
 - `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 原子消费旧 refresh jti（gcache 加锁 / Redis `SET NX EX`，并发重放仅一个成功）→ 轮换并返回新 access token 字符串；失败返回 HTTP 401
 - `POST /api/v1/auth/logout`（公开接口，不要求有效 access token）：当前 refresh token 与可解析的 access token 加入黑名单，全部成功后清 Cookie；access token 缺失/失效时仍凭 refresh Cookie 撤销会话并清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
 - 前端登出仅在后端调用成功后清空本地状态并跳转登录页；失败时提示并保留本地状态与 Cookie，避免假登出
-- `GET /api/v1/user/info` 的 `homePath` 取当前角色首个可访问的非隐藏页面路径（跳过无 component 目录与隐藏页，子绝对路径覆盖父路径），无可见页面时回退 `/dashboard/index`；前端登录后跳转该路径，`preferences.ts` 的 `defaultHomePath` 仅兜底
+- `GET /api/v1/user/info` 的 `homePath` 取当前角色首个可访问的页面路径（跳过无 component 目录与隐藏节点自身，但仍遍历隐藏节点的可见子节点；子绝对路径覆盖父路径），无可见页面时回退 `/dashboard/index`；前端登录后跳转该路径，`preferences.ts` 的 `defaultHomePath` 仅兜底
 - 黑名单（jti 集合）默认存本地 `gcache`；配置了 `redis.address` 时自动改用 Redis，重启不丢
 - 密码策略：bcrypt(cost=10)，6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000`）；种子管理员 `admin / 123456`（README 提示首次登录后修改）
 - 令牌失效（401）时前端自动刷新并重放请求，刷新失败则登出（Vben 内置流程）
