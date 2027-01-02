@@ -6,19 +6,20 @@ Clavis 是一个开源的中后台管理框架：后端基于 [GoFrame v2](https
 
 ## 特性
 
-- 认证：JWT access token + HttpOnly Cookie refresh token，支持刷新轮换与登出拉黑（Redis 可选）
-- 授权：自实现 RBAC（用户 → 角色 → 菜单/按钮权限码、API 权限）
+- 认证：JWT access token + HttpOnly Cookie refresh token，支持刷新轮换、并发重放防护与登出拉黑（Redis 可选）
+- 授权：自实现 RBAC（用户 → 角色 → 菜单/按钮权限码、API 权限），受保护接口默认拒绝未登记路由（fail-closed）
 - 菜单与路由：后端菜单树驱动前端动态路由，Vben `accessMode: 'backend'`
-- 系统模块：用户、角色、菜单、API、字典；另含示例模块
+- 系统模块：用户、角色、菜单、API、字典、统计；另含示例文章模块
+- 前端界面：Vben 5.7 裁剪为单应用 `web-ele`（Element Plus），含登录、首页统计与用户/角色/菜单/接口/字典/文章管理页面
 - 数据库：MySQL 8 为主，SQLite 可选（本地开箱与测试）
-- 工程规范：扩展流程、文档同步、许可证合规、AI 协作约定（`AGENTS.md`）
+- 工程规范：扩展流程、文档同步、许可证合规、CI（后端 + 前端 + 文档/许可证检查）、AI 协作约定（`AGENTS.md`）
 
 ## 技术栈
 
 | 层 | 技术 |
 |---|---|
 | 后端 | Go（≥ 1.25）、GoFrame v2、MySQL 8 / SQLite |
-| 前端 | Vue 3、Vite、TypeScript、Element Plus、Vue Vben Admin 5.7、pnpm 11 |
+| 前端 | Vue 3、Vite、TypeScript、Element Plus、Vue Vben Admin 5.7.0、pnpm 10.33.4（Node ^22.18.0 或 ^24.0.0） |
 
 ## 目录结构
 
@@ -26,7 +27,7 @@ Clavis 是一个开源的中后台管理框架：后端基于 [GoFrame v2](https
 clavis/
 ├── server/         # GoFrame 后端
 ├── web/            # Vue Vben Admin 5.7（裁剪版，Element Plus）
-├── deploy/         # docker-compose、Dockerfile、Nginx 示例
+├── deploy/         # docker-compose、Dockerfile、Nginx 示例（阶段 6 落地）
 ├── docs/           # 开发文档（见下方文档索引）
 ├── scripts/        # 文档与约定检查脚本
 ├── AGENTS.md       # AI 协作约定（唯一权威）
@@ -36,7 +37,7 @@ clavis/
 
 ## 快速开始
 
-> 后端 `server/` 已完成 GoFrame 底座与业务模块（认证、用户、角色、菜单、API、字典、统计、示例文章，含幂等种子与冒烟脚本）；前端 `web/` 将在后续阶段落地。
+> 后端 `server/` 已完成 GoFrame 底座与业务模块（认证、用户、角色、菜单、API、字典、统计、示例文章，含幂等种子与冒烟脚本）；前端 `web/` 已完成 Vben 裁剪与全部页面集成。
 
 ```bash
 # 后端初始化数据库（默认 SQLite）并启动
@@ -45,29 +46,31 @@ go run main.go db:init
 export GF_JWT_SECRET=$(openssl rand -hex 32)   # 或在 server/.env 中设置至少 32 字节密钥
 go run main.go
 
-# 前端开发（另一个终端；web/ 后续阶段落地）
-cd web && pnpm install && pnpm dev:ele
+# 前端开发（另一个终端）
+cd web
+npx -y pnpm@10.33.4 install --frozen-lockfile
+npx -y pnpm@10.33.4 dev:ele
 ```
 
-后端地址 http://127.0.0.1:8000（接口前缀 `/api/v1`），前端 http://localhost:5777。
+后端地址 http://127.0.0.1:8000（接口前缀 `/api/v1`，OpenAPI 在 `/api.json` 与 `/swagger`），前端 http://localhost:5777（开发代理 `/api` → `http://127.0.0.1:8000`）。
 
 默认管理员：`admin / 123456`（首次登录后请修改）。
 
-冒烟测试：初始化并启动后端后执行 `bash server/hack/smoke.sh`（依赖 `curl` 与 `node` 或 `python3`）。
+冒烟测试：初始化并启动后端后执行 `bash server/hack/smoke.sh`（依赖 `curl` 与 `node` 或 `python3`）。前端检查：`cd web && npx -y pnpm@10.33.4 check:type && npx -y pnpm@10.33.4 build:ele`。
 
 ## 文档
 
 | 文档 | 说明 |
 |---|---|
-| [架构说明](./docs/architecture.md) | 总体架构、中间件链、鉴权链路 |
+| [架构说明](./docs/architecture.md) | 总体架构、中间件链、鉴权链路、前端架构 |
 | [扩展指南](./docs/extension.md) | 新增 API / 模块 / 页面 / 权限码 / 配置 / 错误码 |
 | [后端开发](./docs/backend.md) | 分层约定、代码生成命令 |
-| [前端开发](./docs/frontend.md) | Vben 裁剪说明、新增页面与菜单 |
-| [配置说明](./docs/configuration.md) | 配置项与环境变量 |
+| [前端开发](./docs/frontend.md) | 前端目录、页面与 API、权限码、开发命令 |
+| [配置说明](./docs/configuration.md) | 配置项与环境变量、前端环境变量与代理 |
 | [数据库](./docs/database.md) | 表结构与关系 |
 | [权限模型](./docs/permissions.md) | RBAC 模型与权限码清单 |
-| [本地开发](./docs/development.md) | 环境、启动、测试、常用命令 |
-| [部署指南](./docs/deployment.md) | Docker、Nginx、生产注意 |
+| [本地开发](./docs/development.md) | 环境、启动、测试、CI、常用命令 |
+| [部署指南](./docs/deployment.md) | Docker、Nginx、生产注意（模板随阶段 6 落地） |
 | [路线图](./docs/roadmap.md) | 里程碑与后续计划 |
 | [设计文档](./docs/superpowers/specs/2027-01-01-clavis-design.md) | 完整设计规范 |
 

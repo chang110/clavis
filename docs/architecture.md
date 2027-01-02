@@ -61,6 +61,16 @@ JWT 使用 HS256：access payload 含 `uid, username, roles[], typ=access, iss=c
 - `POST /api/v1/auth/logout` 吊销当前 refresh 与 Authorization access，两者均写入黑名单成功后才清除 Cookie；可解析令牌吊销失败时返回错误并保留 Cookie，无效或缺失令牌忽略；`GET /api/v1/user/info` 返回用户信息（`homePath=/dashboard/index`）；`GET /api/v1/menu/all` 返回按角色过滤的 Vben 路由树（仅 catalog/menu 节点，按 order 排序）。
 - 授权实时性：每次受保护请求由 Auth 中间件实时查询 `cl_user`（未软删且 `status=1`）与启用角色；用户被禁用/软删后旧 access token 立即返回 40100，角色绑定或角色状态变更立即按新角色判定，`super_admin` 绕过同样要求用户实时启用；`super_admin` 角色不可禁用，内置管理员账号 `admin` 不可删除/禁用且必须保留 `super_admin` 绑定。
 
+## 前端架构
+
+- 前端位于 `web/`，基于 Vue Vben Admin 5.7.0 裁剪为单应用 `web/apps/web-ele`（Element Plus），保留 `packages/`、`internal/` 以便同步上游；`web/LICENSE` 与 `web/README.md` 记录上游基线（v5.7.0 / commit `63a38dce49ba109f61607994e21ba921d8e970e9`）、许可与修改清单。
+- 启动：加载 `preferences.ts` 覆盖（`accessMode: 'backend'`、`enableRefreshToken: true`、默认首页 `/dashboard/index`、本地 logo `/clavis-logo.svg` 与头像 `/clavis-avatar.svg`）→ 路由守卫校验登录 → `getAllMenusApi` 取后端菜单树 → `router/access.ts` 用 `import.meta.glob('../views/**/*.vue')` 匹配 `component` 生成动态路由 → 渲染页面。
+- 认证：`api/core/auth.ts` 负责登录/刷新/登出/权限码；`requestClient` 自动解包 `{code,message,data}`，401 触发 `refreshTokenApi`（后端返回纯字符串并轮换 Cookie）；`logoutApi` 通过 `baseRequestClient` 附带 `Authorization: Bearer <access>` 调用 `/auth/logout`，确保后端同时吊销 access 与 refresh。
+- 页面与 API：`views/dashboard/index.vue`（统计卡片）、`views/system/{user,role,menu,api,dict}/index.vue`、`views/example/article/index.vue`；接口集中在 `api/system/*.ts` 与 `api/example/article.ts`；按钮权限统一用 `v-access:code`。
+- 菜单标题：`/menu/all` 返回的 `meta.title` 当前取 `cl_menu.name`（种子为英文路由标识）；菜单模型暂无独立中文标题字段，如需中文名称需扩展菜单表与接口。
+- 开发代理：`web/apps/web-ele/vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`；前端接口前缀 `VITE_GLOB_API_URL=/api/v1`。
+- 工具链与 CI：Node `^22.18.0 || ^24.0.0`、pnpm `10.33.4`；`web` CI job 用 Node 24 + pnpm 10.33.4 执行 `pnpm install --frozen-lockfile`、`pnpm check:type`、`pnpm build:ele`。详细说明见 [前端开发指南](./frontend.md)。
+
 ## 错误码
 
 | 错误码 | HTTP | 含义 |

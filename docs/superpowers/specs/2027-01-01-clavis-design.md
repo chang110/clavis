@@ -125,7 +125,7 @@ clavis/
 - 删除：`apps/web-antd`、`apps/web-antdv-next`、`apps/web-naive`、`apps/web-tdesign`、`apps/backend-mock`、`playground`、`docs`、`apps/web-ele/src/views/demos`、`apps/web-ele/src/views/dashboard`（改用自有首页页面）
 - 同步修改：从 `pnpm-workspace.yaml` 的 `packages` 列表移除 `docs`、`playground`；裁剪后重新生成并提交 `web/pnpm-lock.yaml`
 - `web/README.md` 记录：上游基线版本与来源链接、许可证与版权声明、裁剪与修改清单、后续同步上游的方法
-- 前端工程要求（沿用 Vben 5.7 声明）：Node `^22.18.0 || ^24.12.0`，pnpm `11.16.0`（`packageManager` 字段，用 `corepack enable` 即可满足；当前机器 pnpm 9 需升级）
+- 前端工程要求（以 Vben v5.7.0 tag 真实基线为准）：Node `^22.18.0 || ^24.0.0`，pnpm `10.33.4`（`web/package.json` 的 `packageManager` 字段，可用 `corepack enable` 或 `npx -y pnpm@10.33.4`；CI 固定 pnpm 10.33.4）
 
 ## 4. 后端设计
 
@@ -359,7 +359,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 ### 5.1 配置改动
 
-- `src/preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`
+- `src/preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`theme.mode: 'light'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'`/`enable: false`
 - `.env.development`：`VITE_GLOB_API_URL=/api/v1`、`VITE_NITRO_MOCK=false`
 - `.env.production`：`VITE_GLOB_API_URL=/api/v1`
 - Vite dev 代理：`/api` → `http://127.0.0.1:8000`（保留路径前缀，后端路由即 `/api/v1/...`）
@@ -379,7 +379,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 |---|---|---|
 | 登录 | `/auth/login`（Vben 内置） | 账号密码登录；隐藏二维码/注册/手机登录入口 |
 | 首页 | `/dashboard/index` | 概览页：统计卡片（用户数/角色数/菜单数/API 数/文章数，数据来自 `GET /system/stats`）+ 欢迎信息 |
-| 用户管理 | `/system/user` | 搜索（关键字/状态）、表格分页、新增/编辑抽屉、重置密码、启用禁用、分配角色（表单内多选）、删除 |
+| 用户管理 | `/system/user` | 搜索（关键字/状态）、表格分页、新增/编辑对话框、重置密码、启用禁用、分配角色（表单内多选）、删除 |
 | 角色管理 | `/system/role` | 列表 + 新增/编辑、分配菜单权限（树形勾选）、分配 API 权限（表格多选）、删除 |
 | 菜单管理 | `/system/menu` | 树形表格、新增/编辑（目录/菜单/按钮类型切换，字段联动显隐）、删除 |
 | 接口管理 | `/system/api` | 列表 + 搜索、新增/编辑、删除、一键同步 |
@@ -388,7 +388,8 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 - 所有页面使用 Element Plus + Vben 表格/表单习惯；按钮使用 `v-access:code` 控制
 - 请求失败提示直接使用后端 `message`
-- 用户信息菜单区展示昵称/头像，支持退出登录
+- 用户信息菜单区展示昵称/头像，支持退出登录；`logoutApi` 使用 `baseRequestClient` 并附带 `Authorization: Bearer <access>`
+- 落地说明（阶段 4）：以上 8 个页面及首页/登录页均已落地；角色分配菜单/接口后端分别返回 `{menuIds}` / `{apiIds}`，前端按包装对象解包；按钮权限码见 `docs/frontend.md`（共 27 个与种子一致）；菜单/面包屑标题当前为 `cl_menu.name`（英文路由标识），菜单模型暂无独立中文标题字段
 
 ## 6. 测试与 CI
 
@@ -414,7 +415,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 ### 6.3 CI（`.github/workflows/ci.yml`）
 
 - job `server`：setup-go 1.25 → `go vet ./...` → `go test ./...` → `go build ./...`（工作目录 `server`）
-- job `web`：setup-node 24 + pnpm 11.16.0 → `pnpm install --frozen-lockfile` → `pnpm check:type`（= `turbo run typecheck`）→ `pnpm build:ele`（= `pnpm run build --filter=@vben/web-ele`）（工作目录 `web`）
+- job `web`：setup-node 24 + pnpm 10.33.4（`pnpm/action-setup@v4`，缓存 `web/pnpm-lock.yaml`）→ `pnpm install --frozen-lockfile` → `pnpm check:type`（= `turbo run typecheck`）→ `pnpm build:ele`（= `pnpm run build --filter=@vben/web-ele`）（工作目录 `web`）
 - job `license-check`：校验根 `LICENSE`、`web/LICENSE`（与上游 Vben 原文一致）、`THIRD_PARTY_NOTICES.md`、`web/README.md` 存在且非空（§9.2）
 - job `docs-check`：运行 `scripts/check-docs.mjs`，校验 Markdown 相对链接、必需文档存在且非空、`docs/permissions.md` 权限码与种子 SQL 一致（§10.5）
 
@@ -426,6 +427,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 4. 浏览器登录 `admin / 123456` → 进入首页 → 各菜单可访问
 5. 新建角色（仅绑定用户列表 API）→ 新建用户绑定该角色 → 登录该用户：菜单只显示用户管理、无新增按钮、直接请求新增接口返回 403
 6. `curl` 冒烟脚本（`server/hack/smoke.sh`）：登录 → 取 codes → 列表 → 建文章 → 删文章，全部成功
+7. 阶段 4 自动化 UI 冒烟已用 Playwright（Chromium）在临时 SQLite 库上完成：登录 → 首页 5 项统计非 0 → 用户（新增/编辑/重置密码/启停用/删除）→ 角色（创建/分配菜单/分配接口/删除）→ 菜单（目录/菜单/按钮新增、权限码 `/auth/codes` 校验、删除）→ 接口（分页/同步/新增/搜索/编辑/删除）→ 字典（类型/数据增改删、删除级联提示）→ 文章（新增/编辑/删除），六组均通过、无控制台错误与 500；临时库端口使用 `GF_SERVER_ADDRESS=127.0.0.1:18000`（避开被占用的 8000），冒烟后清理临时配置与临时库
 
 ## 7. 实现顺序
 
@@ -439,6 +441,8 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 4 | web 集成：Vben 裁剪、配置改动、API 层、页面、菜单对齐 | `docs/frontend.md`、`web/README.md`、README 快速开始完善、`docs/permissions.md`（前端按钮权限码）、`CHANGELOG.md`；前端关键文件头约定（`preferences.ts`、`router/access.ts`、`api/request.ts`、`api/system/*`、页面模板） | 登录进入后台，各页面可 CRUD |
 | 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
 | 6 | deploy 模板（`deploy/docker-compose.yml`、`Dockerfile.server`、`nginx.conf`） + 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
+
+> 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用。
 
 ## 8. 关键决策记录
 

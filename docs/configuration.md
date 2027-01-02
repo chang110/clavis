@@ -54,5 +54,9 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 | `VITE_GLOB_API_URL` | `web/apps/web-ele/.env.development` / `.env.production` | `/api/v1` | 接口前缀，须与后端一致 |
 | `VITE_NITRO_MOCK` | `web/apps/web-ele/.env.development` | `false` | 关闭 Vben mock |
 | `VITE_PORT` | `web/apps/web-ele/.env.development` | `5777` | 开发端口 |
+| `VITE_BASE` | `web/apps/web-ele/.env.development` / `.env.production` | `/` | 静态资源基础路径 |
+| `VITE_ROUTER_HISTORY` | `web/apps/web-ele/.env.production` | `hash` | 生产路由模式（hash 模式无需服务端 history 回退） |
+
+开发代理：`web/apps/web-ele/vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`（`changeOrigin: true`、`ws: true`），不读取环境变量；后端修改监听地址/端口时需同步修改代理目标。前端环境要求 Node `^22.18.0 || ^24.0.0`、pnpm `10.33.4`（`web/package.json` 的 `packageManager`，可用 corepack 或 `npx -y pnpm@10.33.4`）。开发/检查/构建命令见 [前端开发指南](./frontend.md)。
 
 修改任何配置项后，请同步更新本文件与 `server/.env.example`。

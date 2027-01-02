@@ -97,8 +97,9 @@
 
 **Files:**
 - Add `web/apps/web-ele/src/views/system/role/index.vue`（约定头）：搜索 keyword/status、新增、分页表格（code/name/sort/status/remark/createdAt/操作）；新增/编辑对话框（code、name、sort、status、remark；内置角色 `super_admin`/`admin`/`user` 编辑时禁用 code，删除按钮禁用）；删除确认；按钮使用 `system:role:create/update/delete`。
-  - 分配菜单对话框（`system:role:assign`）：加载 `getMenuListApi({})` 全树，`el-tree` `show-checkbox` `node-key="id"` `default-expand-all`，初始 `getRoleMenusApi` 返回 ids `setCheckedKeys`；保存时合并 `getCheckedKeys()` + `getHalfCheckedKeys()` 调 `updateRoleMenusApi`，成功后关闭并提示。
-  - 分配接口对话框（`system:role:assign`）：循环分页加载全部接口（`pageSize:100` 直到 `total`），`el-table` 带选择列与 `row-key="id"`；初始 `getRoleApisApi` ids 在 `nextTick` 后逐行 `toggleRowSelection`；保存取 `@selection-change` 的 ids 调 `updateRoleApisApi`；表格展示 name/method/path/group。
+  - 分配菜单对话框（`system:role:assign`）：加载 `getMenuListApi({})` 全树，`el-tree` `show-checkbox` `node-key="id"` `default-expand-all`，初始 `getRoleMenusApi` 返回 `{ menuIds: number[] }`，取 `menuIds` 调 `setCheckedKeys`；保存时合并 `getCheckedKeys()` + `getHalfCheckedKeys()` 调 `updateRoleMenusApi`，成功后关闭并提示。
+  - 分配接口对话框（`system:role:assign`）：循环分页加载全部接口（`pageSize:100` 直到 `total`），`el-table` 带选择列与 `row-key="id"`；初始 `getRoleApisApi` 返回 `{ apiIds: number[] }`，取 `apiIds` 在 `nextTick` 后逐行 `toggleRowSelection`；保存取 `@selection-change` 的 ids 调 `updateRoleApisApi`；表格展示 name/method/path/group。
+  - 实现调整（Task 8 冒烟修复）：后端 `GET /system/roles/{id}/menus` 与 `/apis` 返回包装对象 `{menuIds}` / `{apiIds}`，前端 `api/system/role.ts` 定义 `RoleApi.MenuBinding` / `RoleApi.ApiBinding` 并按包装解包（初版误按数组处理导致分配对话框异常）；修复后分配菜单/接口持久化冒烟通过。
 **Steps:**
 1. 页面骨架类型检查失败→实现 CRUD 与两个分配对话框。
 2. `check:type`、`build:ele` 通过。
@@ -141,7 +142,8 @@
 - Modify `docs/extension.md`：移除前端页面"阶段 4 后"口径，补真实示例路径 `views/system/user/index.vue` / `api/system/user.ts` / `api/example/article.ts` 与约定头要求。
 - Modify `docs/development.md`：Node/pnpm 实际版本要求（`^22.18.0 || ^24.0.0`、pnpm `10.33.4`），启动前端步骤与依赖安装（`cd web && pnpm install && pnpm dev:ele`），CI 表补 web job，常见问题更新。
 - Modify `docs/configuration.md`（前端 `VITE_GLOB_API_URL=/api/v1` 与 dev 代理说明）、`docs/architecture.md`/`docs/roadmap.md`（阶段 4 状态与前端架构）、`README.md`/`README.en.md`（web 已落地、快速开始、功能特性）、`docs/superpowers/specs/2027-01-01-clavis-design.md`（同步 Node/pnpm 版本口径与已落地说明）、`docs/superpowers/plans/2027-01-02-04-web-integration.md`（如实现调整需回写）、`CHANGELOG.md`（`Unreleased` 记录前端集成、测试/文档/CI 变更）。
-- 冒烟：在临时 SQLite 数据库（`server/tmp/` 下，`GF_DATABASE_DEFAULT_LINK` 指向临时文件）初始化并启动后端 `:8000`，启动前端 `pnpm dev:ele`（`:5777`）；用 `webapp-testing` / Playwright（浏览器可用时）执行：登录 admin/123456 → 首页 5 项统计非 0 → 用户列表/新增/编辑/重置密码/启停用/删除 → 角色新增/分配菜单/分配接口/删除 → 菜单新增目录/菜单/按钮与删除 → 接口列表/同步 → 字典类型与数据增改删 → 文章新增/编辑/删除；检查无控制台错误与 500；若浏览器不可用，明确记录原因并至少用 `curl` 验证前端页面可达、后端模拟请求完整通过，且不得宣称已完成 UI 冒烟。截图/日志放 `server/tmp/web-smoke/` 并清理临时库。
+- 冒烟：在临时 SQLite 数据库（`server/tmp/` 下，`GF_DATABASE_DEFAULT_LINK` 指向临时文件）初始化并启动后端（默认 `:8000`；若被占用用 `GF_SERVER_ADDRESS=127.0.0.1:18000` 并临时覆盖 Vite 代理目标，冒烟后删除临时配置），启动前端 `pnpm dev:ele`（`:5777`）；用 `webapp-testing` / Playwright（浏览器可用时）执行：登录 admin/123456 → 首页 5 项统计非 0 → 用户列表/新增/编辑/重置密码/启停用/删除 → 角色新增/分配菜单/分配接口/删除 → 菜单新增目录/菜单/按钮与删除 → 接口列表/同步 → 字典类型与数据增改删 → 文章新增/编辑/删除；检查无控制台错误与 500；若浏览器不可用，明确记录原因并至少用 `curl` 验证前端页面可达、后端模拟请求完整通过，且不得宣称已完成 UI 冒烟。截图/日志放 `server/tmp/web-smoke/` 并清理临时库。
+- 实际执行结果（阶段 4）：Playwright Chromium（`/root/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome`）配合临时后端 `127.0.0.1:18000` 与全新 SQLite 库，六组冒烟脚本（user/role/menu/api/dict/article）全部通过，`ERRORS []`、无 500；首次打开页面的 Vite 504 Outdated Optimize Dep 为依赖预构建瞬时问题，刷新后消失；截图与日志在 `server/tmp/web-smoke/`，结束后删除临时库、临时 Vite 配置与进程。
 **Steps:**
 1. 先跑完整基线检查（typecheck/build/docs-check/license-check）记录通过；再补文档/CI/Makefile/notices/changelog。
 2. 执行端到端冒烟并修复发现的问题（若需改代码，回到对应 Task 修复测试/类型检查并按需追加提交）。

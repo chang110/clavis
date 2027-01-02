@@ -22,11 +22,15 @@
 - 接口同步：启动时 `app.syncApiOnStart` 或手动 `POST /api/v1/system/apis/sync` 补齐缺失 `cl_api` 路由（只增不删、幂等），并默认绑定 `admin` 全部 API、`user` 8 条登录/只读 API
 - `server/hack/smoke.sh` 冒烟脚本（登录 → 权限码 → 示例列表 → 创建/删除文章）与真实 HTTP + 临时 SQLite 集成测试（认证/RBAC/系统模块/字典/统计/示例/种子幂等/同步）
 - 文档收口：扩展指南以 example/article 为实证，同步后端/架构/权限/数据库/配置/开发/路线图文档与 README
+- 阶段 4 前端集成：Vben Admin v5.7.0 裁剪为单应用 `web/apps/web-ele`（保留 `web/LICENSE`、`web/README.md` 记录上游基线与修改清单），偏好/环境/开发代理调整，API 层（认证、系统模块、文章）与 8 个页面（登录、首页统计、用户、角色、菜单、接口、字典、文章）
+- 前端 CI `web` job（Node 24 + pnpm 10.33.4：`install --frozen-lockfile`、`check:type`、`build:ele`）、`Makefile license-check` 增加 `web/LICENSE`/`web/README.md` 校验、`THIRD_PARTY_NOTICES.md` 补充 npm 依赖与 Go bcrypt 依赖说明
+- 前端端到端冒烟：Playwright 真实浏览器覆盖登录、首页统计与用户/角色/菜单/接口/字典/文章六组 CRUD/分配/同步，全部通过且无控制台错误与 500
 
 ### Changed
 
 - `app.syncApiOnStart` 启动接口同步已生效并补充默认角色 API 绑定，同步失败阻止启动；默认 CORS 来源为本地 5777，仅显式来源发送 credentials
 - 更新 `docs/development.md`、`docs/configuration.md`、`docs/architecture.md`、`docs/database.md`、`docs/permissions.md` 与 README 中英文的阶段 3 现状、默认管理员、种子与冒烟说明
+- 更新 `docs/frontend.md` 为已落地实况、`docs/extension.md` 补前端页面/API 实证与约定头、`docs/architecture.md`/`docs/roadmap.md`/`docs/development.md`/`docs/configuration.md`/设计说明与 README 同步阶段 4 现状；Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`
 
 ### Fixed
 
@@ -37,3 +41,4 @@
 - 处理阶段 3 PR 评审：Auth 中间件实时校验 `cl_user`（未软删且 `status=1`）并加载启用角色，禁用/软删/角色变更对旧 access token 立即生效（`super_admin` 绕过同受实时状态约束）；字典类型/数据更新 `status` 改为 `*int` + `required` + nil 校验，缺省不再静默禁用；内置角色 `super_admin`/`admin`/`user` 统一禁止删除与修改 code；用户名在 trim 后按 3–32 位校验；同步架构/后端/权限/扩展文档与设计说明
 - 处理阶段 3 PR 第二轮评审：禁止禁用 `super_admin` 角色与内置管理员账号 `admin`（完整更新与启停用接口同时拦截），避免唯一管理员被锁死；同步架构/后端/权限/扩展文档与设计说明，并补充对应测试
 - 处理阶段 3 PR 第三轮评审：Permission 改为 fail-closed，未登记 `cl_api` 的受保护接口默认拒绝 40300（仅 `loginOnlyRoutes` 白名单与 `super_admin` 放行），避免关闭启动同步或 API 管理改名/删除后普通登录用户越权访问；同步权限/架构/后端/扩展/配置文档、设计说明与计划，并补充对应测试
+- 阶段 4 冒烟修复：角色分配菜单/接口前端按后端 `{menuIds}` / `{apiIds}` 包装对象解包（`api/system/role.ts` 增加 `MenuBinding`/`ApiBinding`，`views/system/role/index.vue` 使用包装字段），修复分配对话框打开异常与勾选不持久化

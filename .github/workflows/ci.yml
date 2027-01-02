@@ -1,7 +1,7 @@
 # 约定（详见 docs/development.md）：
-# - 本文件是 CI 唯一配置；检查项与本地命令一致（make license-check / node scripts/check-docs.mjs）
+# - 本文件是 CI 唯一配置；检查项与本地命令一致（make license-check / node scripts/check-docs.mjs / server 测试 / web 类型检查与构建）
 # - 改检查规则时同步更新 docs/development.md 与 PR 模板
-# - 后续阶段在此追加 web job 与 web/LICENSE 校验
+# - web job 固定 pnpm 10.33.4，与 web/package.json 的 packageManager 一致
 name: CI
 
 on:
@@ -47,3 +47,25 @@ jobs:
         run: go test ./...
       - name: Build
         run: go build ./...
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm check:type
+      - name: Build
+        run: pnpm build:ele
