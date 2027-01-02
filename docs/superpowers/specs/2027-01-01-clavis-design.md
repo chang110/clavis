@@ -204,7 +204,8 @@ app:
 - access token：HS256，30 分钟，载荷 `{uid, username, roles[], jti, exp, iat}`，请求头 `Authorization: Bearer <token>`（`roles[]` 仅保留兼容/审计，授权以实时角色为准）
 - Auth 中间件在验证签名/有效期/类型/黑名单后，实时查询 `cl_user`（未软删且 `status=1`）并从 `cl_user_role` JOIN `cl_role(status=1)` 加载启用角色写入上下文；用户禁用/软删或角色变更立即生效
 - `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 原子消费旧 refresh jti（gcache 加锁 / Redis `SET NX EX`，并发重放仅一个成功）→ 轮换并返回新 access token 字符串；失败返回 HTTP 401
-- `POST /api/v1/auth/logout`：当前 refresh token 与 access token 加入黑名单，全部成功后清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
+- `POST /api/v1/auth/logout`（公开接口，不要求有效 access token）：当前 refresh token 与可解析的 access token 加入黑名单，全部成功后清 Cookie；access token 缺失/失效时仍凭 refresh Cookie 撤销会话并清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
+- 前端登出仅在后端调用成功后清空本地状态并跳转登录页；失败时提示并保留本地状态与 Cookie，避免假登出
 - 黑名单（jti 集合）默认存本地 `gcache`；配置了 `redis.address` 时自动改用 Redis，重启不丢
 - 密码策略：bcrypt(cost=10)，6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000`）；种子管理员 `admin / 123456`（README 提示首次登录后修改）
 - 令牌失效（401）时前端自动刷新并重放请求，刷新失败则登出（Vben 内置流程）
@@ -214,7 +215,7 @@ app:
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
 - 内置角色 `super_admin`/`admin`/`user`：均不可删除、不可修改 code；`super_admin` 不可禁用，绕过所有权限判定（要求用户实时启用且绑定启用角色）；内置管理员账号 `admin` 不可删除、不可禁用，且不可移除其 `super_admin` 绑定
 - 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未登记或未绑定任何 API 的受保护路径默认拒绝（`40300`，fail-closed），仅 `loginOnlyRoutes` 白名单与 `super_admin` 例外；命中失败返回 `40300`
-- 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`（`Auth` 按 HTTP 方法 + 完整路由模板匹配），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
+- 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`、`POST /auth/logout`（`Auth` 按 HTTP 方法 + 完整路由模板匹配；登出无有效 access token 时仍可凭 refresh Cookie 撤销并清 Cookie），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
 - 前端按钮级控制：`v-access:code="'system:user:create'"`
 - 权限码命名：`system:user:list|create|update|delete|reset-password`、`system:role:list|create|update|delete|assign`、`system:menu:list|create|update|delete`、`system:api:list|create|update|delete|sync`、`system:dict:list|create|update|delete`、`example:article:list|create|update|delete`
@@ -231,7 +232,7 @@ app:
 |---|---|---|
 | POST | `/auth/login` | 登录，返回 `{accessToken}` |
 | POST | `/auth/refresh` | 刷新 access token（返回纯字符串） |
-| POST | `/auth/logout` | 登出，清 Cookie、拉黑令牌 |
+| POST | `/auth/logout` | 登出（公开接口），清 Cookie、拉黑令牌 |
 | GET | `/auth/codes` | 当前用户权限码 `string[]` |
 | GET | `/user/info` | `{userId, username, realName, avatar, roles, desc, homePath}` |
 | GET | `/menu/all` | 当前用户菜单树（Vben 后端路由结构） |
@@ -645,7 +646,7 @@ func registerRoutes(s *ghttp.Server, cfg *config.Config, tokens *jwt.Manager) {
 }
 ```
 
-- 免登录白名单（`POST /auth/login`、`POST /auth/refresh`，按 HTTP 方法 + 完整路由模板匹配）维护在 `internal/middleware/auth.go`
+- 免登录白名单（`POST /auth/login`、`POST /auth/refresh`、`POST /auth/logout`，按 HTTP 方法 + 完整路由模板匹配）维护在 `internal/middleware/auth.go`
 - 权限中间件按**路由模板**匹配（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`），与 `cl_api.path` 中存储的模板一致
 
 ### 11.4 新增前端页面的流程

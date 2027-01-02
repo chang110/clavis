@@ -75,7 +75,6 @@ func TestCheckPermission(t *testing.T) {
 func TestIsLoginOnly(t *testing.T) {
 	allowed := []struct{ method, route string }{
 		{"GET", "/api/v1/auth/codes"},
-		{"POST", "/api/v1/auth/logout"},
 		{"GET", "/api/v1/user/info"},
 		{"GET", "/api/v1/menu/all"},
 		{"GET", "/api/v1/system/stats"},
@@ -89,6 +88,7 @@ func TestIsLoginOnly(t *testing.T) {
 	denied := []struct{ method, route string }{
 		{"POST", "/api/v1/user/info"},
 		{"GET", "/api/v1/auth/logout"},
+		{"POST", "/api/v1/auth/logout"},
 		{"GET", "/api/v1/auth/login"},
 		{"POST", "/api/v1/auth/login"},
 		{"GET", "/api/v1/system/users"},

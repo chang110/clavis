@@ -103,7 +103,7 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 - 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；CORS/RequestLog/Response 必须全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），Auth/Permission 只挂在 `/api/v1` 分组
 - `RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；5xx 对外只返回通用文案，完整错误写日志
 - Auth 校验令牌/黑名单后实时查询 `cl_user`（未软删且 `status=1`）与启用角色，Permission 使用实时角色判权而非 access token 的 `roles` claims；禁用/软删/角色变更立即生效
-- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/auth/logout`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`；其余受保护接口未登记 `cl_api` 时默认返回 40300（fail-closed）
+- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记，当前为 `/auth/login`、`/auth/refresh`、`/auth/logout`（登出无有效 access token 也可凭 refresh Cookie 清理会话）；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`；其余受保护接口未登记 `cl_api` 时默认返回 40300（fail-closed）
 - `POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不包装 JSON），同时轮换 refresh Cookie；其余接口统一 `{code, message, data}`
 
 ## 新增前端页面

@@ -47,7 +47,7 @@ export async function refreshTokenApi() {
 }
 
 /**
- * 退出登录（附带 access token，确保后端同时吊销 access 与 refresh）
+ * 退出登录（附带 access token；失效时后端仍凭 refresh Cookie 撤销会话并清除 Cookie）
  */
 export async function logoutApi() {
   const accessStore = useAccessStore();

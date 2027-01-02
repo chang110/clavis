@@ -37,7 +37,8 @@
 |---|---|---|---|
 | auth | `POST /auth/login` | 免登录（Auth 白名单） | 返回 `{accessToken}` + Set-Cookie `clavis_refresh_token` |
 | auth | `POST /auth/refresh` | 免登录（Auth 白名单） | 读 Cookie，轮换令牌，成功纯字符串、失败 401 |
-| auth | `POST /auth/logout`、`GET /auth/codes` | 登录即可（Permission loginOnly） | logout 清 Cookie + 吊销 |
+| auth | `GET /auth/codes` | 登录即可（Permission loginOnly） | 用户权限码 |
+| auth | `POST /auth/logout` | 免登录（Auth 白名单，凭 refresh Cookie 撤销） | 清 Cookie + 吊销；access token 失效时仍可登出 |
 | auth | `GET /user/info`、`GET /menu/all` | 登录即可 | info / Vben 路由树 |
 | system | `GET /system/stats` | 登录即可 | 五表计数 |
 | system | `GET /system/dicts/{typeCode}` | 登录即可 | 启用字典数据 |
@@ -48,7 +49,9 @@
 | system | `GET/POST /system/dict-types`、`PUT/DELETE /system/dict-types/{id}`、`GET/POST /system/dict-data`、`PUT/DELETE /system/dict-data/{id}` | `system:dict:list/create/update/delete` | 类型删除级联数据；data 校验类型存在 |
 | example | `GET/POST /example/articles`、`GET/PUT/DELETE /example/articles/{id}` | `example:article:list/create/update/delete` | 软删除，排除 `deleted_at` |
 
-Permission loginOnly 精确白名单（method + 完整路由模板）：`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`。
+Auth 免登录白名单（method + 完整路由模板，PR 评审后）：`POST /api/v1/auth/login`、`POST /api/v1/auth/refresh`、`POST /api/v1/auth/logout`（登出无有效 access token 时凭 refresh Cookie 撤销并清 Cookie）。
+
+Permission loginOnly 精确白名单（method + 完整路由模板）：`GET /api/v1/auth/codes`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`。
 
 ### 请求/响应模型（`server/internal/model`，非生成文件）
 - `page.go`: `NormalizePage(page, pageSize int) (int, int)`；各模块分页结果独立类型（`UserListResult`、`RoleListResult`、`ApiListResult`、`DictTypeListResult`、`DictDataListResult`、`ArticleListResult`），字段 `list`([]*Item)、`total`、`page`、`pageSize`。

@@ -21,9 +21,9 @@ web/
 │   │   │   └── example/article/index.vue
 │   │   ├── preferences.ts       # 项目偏好覆盖
 │   │   └── ...
-│   ├── .env.development         # VITE_GLOB_API_URL=/api/v1、VITE_NITRO_MOCK=false、VITE_PORT=5777
-│   ├── .env.production          # VITE_GLOB_API_URL=/api/v1
-│   ├── .env                     # 仅 VITE_APP_TITLE / VITE_APP_NAMESPACE，不含运行时配置注入或安全密钥
+│   ├── .env.development         # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1、VITE_NITRO_MOCK=false、VITE_PORT=5777
+│   ├── .env.production          # 显式 VITE_APP_TITLE / VITE_APP_NAMESPACE，VITE_GLOB_API_URL=/api/v1
+│   ├── .env                     # 共享默认 VITE_APP_TITLE / VITE_APP_NAMESPACE，不含运行时配置注入或安全密钥
 │   ├── public/                  # clavis-logo.svg、clavis-avatar.svg 等静态资源
 │   ├── vite.config.ts           # 开发代理 /api -> http://127.0.0.1:8000
 │   └── package.json
@@ -63,11 +63,12 @@ web/
 |---|---|---|
 | `loginApi` | `POST /auth/login` | `{ code, message, data: { accessToken } }`，并下发 `clavis_refresh_token` Cookie |
 | `refreshTokenApi` | `POST /auth/refresh` | 纯字符串新 access token（不包装 JSON），使用 `baseRequestClient` 读取 `AxiosResponse.data` |
-| `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }`；使用 `baseRequestClient` 并手动附带 `Authorization: Bearer <accessToken>`、`withCredentials`，确保后端吊销 access 与 refresh |
+| `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }`；使用 `baseRequestClient` 并手动附带 `Authorization: Bearer <accessToken>`、`withCredentials`，确保后端吊销 access 与 refresh；登出为公开接口，access token 失效时后端仍凭 refresh Cookie 撤销会话并清 Cookie |
 | `getAccessCodesApi` | `GET /auth/codes` | `{ code, message, data: string[] }` |
 | `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }` |
 | `getAllMenusApi` | `GET /menu/all` | `{ code, message, data: RouteRecordStringComponent[] }` |
 
+- 登出失败处理：`logout()` 仅在 `logoutApi` 成功后清空本地 stores 并跳转登录页；失败时提示「退出登录失败，请检查网络后重试」并保留本地状态与 refresh Cookie，避免假登出
 - 请求失败提示直接使用后端 `message`；列表/表单/弹窗均使用 Element Plus，组件按需手动导入（element-plus 样式由 `unplugin-element-plus` 注入）
 - 按钮权限：`v-access:code="'system:user:create'"`（权限码必须在后端菜单/按钮节点 seed 中定义并在 `docs/permissions.md` 登记）。实际使用的权限码：
 

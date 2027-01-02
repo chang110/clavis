@@ -7,7 +7,7 @@ import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
 import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
 
-import { ElNotification } from 'element-plus';
+import { ElMessage, ElNotification } from 'element-plus';
 import { defineStore } from 'pinia';
 
 import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
@@ -82,7 +82,9 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       await logoutApi();
     } catch {
-      // 不做任何处理
+      // 服务端撤销/清理 Cookie 失败时保留本地会话，避免出现本地已退出而服务端仍有效的假登出。
+      ElMessage.error('退出登录失败，请检查网络后重试');
+      return false;
     }
     resetAllStores();
     accessStore.setLoginExpired(false);
@@ -96,6 +98,7 @@ export const useAuthStore = defineStore('auth', () => {
           }
         : {},
     });
+    return true;
   }
 
   async function fetchUserInfo() {
