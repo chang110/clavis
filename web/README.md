@@ -22,7 +22,7 @@
 ## Clavis 修改清单
 
 - `apps/web-ele/src/preferences.ts`：覆盖应用名 `Clavis`、`accessMode: backend`、`enableRefreshToken: true`、首页 `/dashboard/index` 等偏好
-- `apps/web-ele/.env` / `.env.development` / `.env.production`：应用标题 `Clavis` 与命名空间 `clavis-web-ele` 在三处均显式声明；接口前缀 `/api/v1`，关闭 mock
+- `apps/web-ele/.env.development` / `.env.production`：应用标题 `Clavis` 与命名空间 `clavis-web-ele` 在两处均显式声明；接口前缀 `/api/v1`，关闭 mock（`.env` 被 `.gitignore` 忽略，仅用于本机覆盖）
 - `apps/web-ele/vite.config.ts`：开发代理 `/api` 转发到后端 `http://127.0.0.1:8000` 并保留前缀
 - `apps/web-ele/src/api/core/auth.ts`：适配后端刷新令牌返回纯字符串，登录/刷新/登出请求启用 `withCredentials: true`；新增 `src/api/system/*`、`src/api/example/article.ts` 业务接口
 - `apps/web-ele/src/views/`：登录页、首页、用户、角色、菜单、接口、字典、文章页面

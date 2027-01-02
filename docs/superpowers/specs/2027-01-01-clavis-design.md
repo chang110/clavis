@@ -206,6 +206,7 @@ app:
 - `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 原子消费旧 refresh jti（gcache 加锁 / Redis `SET NX EX`，并发重放仅一个成功）→ 轮换并返回新 access token 字符串；失败返回 HTTP 401
 - `POST /api/v1/auth/logout`（公开接口，不要求有效 access token）：当前 refresh token 与可解析的 access token 加入黑名单，全部成功后清 Cookie；access token 缺失/失效时仍凭 refresh Cookie 撤销会话并清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
 - 前端登出仅在后端调用成功后清空本地状态并跳转登录页；失败时提示并保留本地状态与 Cookie，避免假登出
+- `GET /api/v1/user/info` 的 `homePath` 取当前角色首个可访问的页面路径（跳过无 component 目录与隐藏节点自身，但仍遍历隐藏节点的可见子节点；子绝对路径覆盖父路径），无可见页面时回退 `/dashboard/index`；前端登录后跳转该路径，`preferences.ts` 的 `defaultHomePath` 仅兜底
 - 黑名单（jti 集合）默认存本地 `gcache`；配置了 `redis.address` 时自动改用 Redis，重启不丢
 - 密码策略：bcrypt(cost=10)，6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000`）；种子管理员 `admin / 123456`（README 提示首次登录后修改）
 - 令牌失效（401）时前端自动刷新并重放请求，刷新失败则登出（Vben 内置流程）
@@ -427,9 +428,10 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 2. `go run main.go` 启动 8000 端口
 3. `cd web && pnpm install && pnpm dev:ele` 启动 5777 端口
 4. 浏览器登录 `admin / 123456` → 进入首页 → 各菜单可访问
-5. 新建角色（仅绑定用户列表 API）→ 新建用户绑定该角色 → 登录该用户：菜单只显示用户管理、无新增按钮、直接请求新增接口返回 403
+5. 新建角色（绑定 `System`/`SystemUser` 菜单与只读按钮 `SystemUserList`，即权限码 `system:user:list`，并仅绑定 `GET /api/v1/system/users` API）→ 新建用户绑定该角色 → 登录该用户：菜单只显示用户管理、无新增按钮、直接请求新增接口返回 403
 6. `curl` 冒烟脚本（`server/hack/smoke.sh`）：登录 → 取 codes → 列表 → 建文章 → 删文章，全部成功
 7. 阶段 4 自动化 UI 冒烟已用 Playwright（Chromium）在临时 SQLite 库上完成：登录 → 首页 5 项统计非 0 → 用户（新增/编辑/重置密码/启停用/删除）→ 角色（创建/分配菜单/分配接口/删除）→ 菜单（目录/菜单/按钮新增、权限码 `/auth/codes` 校验、删除）→ 接口（分页/同步/新增/搜索/编辑/删除）→ 字典（类型/数据增改删、删除级联提示）→ 文章（新增/编辑/删除），六组均通过、无控制台错误与 500；临时库端口使用 `GF_SERVER_ADDRESS=127.0.0.1:18000`（避开被占用的 8000），冒烟后清理临时配置与临时库；并补充回归：角色分配菜单仅含只读子按钮的父菜单回显只勾选叶子、保存不授予写按钮权限，生产构建无统计脚本/运行时配置注入/SecureLS/演示路由残留，角色菜单只读叶子回显、生产构建与版本文档校验通过
+8. 阶段 5 自动化验收：`server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole` 以真实 HTTP + 临时 SQLite 覆盖第 5 步：只读角色绑定 `System`/`SystemUser` 菜单、`SystemUserList` 只读按钮与 `GET /api/v1/system/users` API；断言 `/auth/codes` 仅返回 `system:user:list`、`/menu/all` 仅返回用户管理路由树、列表接口 200、写接口与未授权接口 403/40300 且未创建数据；真实环境 `db:init` 两次幂等、`smoke.sh` 通过、Playwright 浏览器验收（管理员 7 个菜单页面与只读角色用户管理页）通过；验收发现并修复只读角色固定跳转 `/dashboard/index` 导致 404 的问题：`user/info.homePath` 改为动态首页路径（缺省 `/dashboard/index`），前端用户页在无 `system:role:list` 时跳过角色列表请求；结果见阶段 5 计划。
 
 ## 7. 实现顺序
 
@@ -445,6 +447,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 6 | deploy 模板（`deploy/docker-compose.yml`、`Dockerfile.server`、`nginx.conf`） + 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
 
 > 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用；生产构建安全基线（移除统计脚本、运行时配置注入与 SecureLS）、删除上游演示路由/About/Profile、角色菜单只读叶子回显与 Node/pnpm 版本文档口径已同步校验；菜单标题当前取 `cl_menu.name` 为已知限制。
+> 阶段 5 已落地：设计 §6.4 第 5 步只读角色场景由 `TestAcceptanceReadonlyRole` 自动化覆盖（含 `homePath=/system/user` 断言）；文档按实现校对（配置行为标题、只读角色菜单/权限码说明、开发测试说明与路线图进度），`CHANGELOG.md` 的 `Unreleased` 整理阶段 5 条目（0.1.0 正式发布与部署模板留阶段 6）；真实 `db:init` 两次幂等、`smoke.sh` 与浏览器验收（管理员全页面 + 只读角色只读菜单/403）通过；验收缺陷已修复：`user/info.homePath` 动态取首个可访问页面路径、用户页无 `system:role:list` 不请求角色列表；记录见 `docs/superpowers/plans/2027-01-02-05-acceptance.md`。
 
 ## 8. 关键决策记录
 

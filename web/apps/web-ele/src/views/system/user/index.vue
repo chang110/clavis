@@ -12,6 +12,8 @@ import type { UserApi } from '#/api/system/user';
 
 import { onMounted, reactive, ref } from 'vue';
 
+import { useAccessStore } from '@vben/stores';
+
 import {
   ElButton,
   ElCard,
@@ -59,6 +61,7 @@ const loading = ref(false);
 const users = ref<UserApi.UserItem[]>([]);
 const total = ref(0);
 const roleOptions = ref<RoleApi.RoleItem[]>([]);
+const accessStore = useAccessStore();
 
 const query = reactive<{
   keyword: string;
@@ -142,6 +145,11 @@ async function loadUsers() {
 }
 
 async function loadRoles() {
+  // 只读用户没有角色列表权限时跳过请求，避免页面加载就产生 403；角色列回退显示角色 ID。
+  if (!accessStore.accessCodes.includes('system:role:list')) {
+    roleOptions.value = [];
+    return;
+  }
   try {
     const result = await getRoleListApi({ page: 1, pageSize: 100 });
     roleOptions.value = result.list;
