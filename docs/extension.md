@@ -26,7 +26,7 @@
 3. 在 `internal/logic/user/` 实现业务，执行 `gf gen service` 更新 `internal/service`（生成文件不手改）；返回值/入参结构放 `internal/model`
 4. 权限码：优先复用已有（如 `system:user:update`）；确需新增则在 `internal/bootstrap/seed/seed_system.go` 增加按钮节点与 `permission`
 5. API 记录：无需手工处理；启动时 `app.syncApiOnStart: true` 自动补齐缺失路由，或调用 `POST /api/v1/system/apis/sync`（只增不删、幂等，并补齐默认角色绑定）
-6. 后台「角色管理」给角色授权（分配 API / 菜单）；`user` 等登录即可只读接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记
+6. 后台「角色管理」给角色授权（分配 API / 菜单）；未登记 `cl_api` 的受保护接口默认拒绝（40300，fail-closed），需先同步/登记 API 并绑定角色；真正登录即可的接口才在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记
 7. 补测试（正常 + 校验/权限/不存在等异常路径）；参考 `server/internal/cmd/example_integration_test.go`、`system_dict_stats_test.go`
 8. 更新 `docs/permissions.md`（新增权限码时）、`docs/architecture.md`（新增错误码/白名单时）、`CHANGELOG.md`
 
@@ -99,7 +99,7 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 - 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；CORS/RequestLog/Response 必须全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），Auth/Permission 只挂在 `/api/v1` 分组
 - `RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；5xx 对外只返回通用文案，完整错误写日志
 - Auth 校验令牌/黑名单后实时查询 `cl_user`（未软删且 `status=1`）与启用角色，Permission 使用实时角色判权而非 access token 的 `roles` claims；禁用/软删/角色变更立即生效
-- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/auth/logout`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`
+- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/auth/logout`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`；其余受保护接口未登记 `cl_api` 时默认返回 40300（fail-closed）
 - `POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不包装 JSON），同时轮换 refresh Cookie；其余接口统一 `{code, message, data}`
 
 ## 新增前端页面

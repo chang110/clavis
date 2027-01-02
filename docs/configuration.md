@@ -26,7 +26,7 @@
 
 ## 阶段 3 相关配置行为
 
-- `app.syncApiOnStart: true`（默认）：启动时由 `apiSyncPlugin` 在 GoFrame preBind 路由绑定完成后、开始监听前调用接口同步，扫描 `/api/v1` 分组已注册路由，只补充缺失的 `cl_api` 记录（不删除手工维护的记录），随后 `seed.EnsureDefaultRoleAPIBindings` 幂等补齐默认角色 API 绑定：`admin` 绑定全部 `cl_api`，`user` 绑定 8 条登录/只读接口（详见 [权限模型](./permissions.md)）；未发现业务路由或同步失败返回错误并阻止服务启动。设为 `false` 时跳过启动同步，仍可手动调用 `POST /api/v1/system/apis/sync`。
+- `app.syncApiOnStart: true`（默认）：启动时由 `apiSyncPlugin` 在 GoFrame preBind 路由绑定完成后、开始监听前调用接口同步，扫描 `/api/v1` 分组已注册路由，只补充缺失的 `cl_api` 记录（不删除手工维护的记录），随后 `seed.EnsureDefaultRoleAPIBindings` 幂等补齐默认角色 API 绑定：`admin` 绑定全部 `cl_api`，`user` 绑定 8 条登录/只读接口（详见 [权限模型](./permissions.md)）；未发现业务路由或同步失败返回错误并阻止服务启动。设为 `false` 时跳过启动同步，仍可手动调用 `POST /api/v1/system/apis/sync`。未登记 `cl_api` 的受保护接口默认拒绝（40300，fail-closed），关闭启动同步后需先手动同步并绑定角色再开放接口，否则普通角色访问会返回 403。
 - `db:init` 不依赖 `jwt.secret`、`redis.address` 等运行时配置；种子写入内置角色、菜单/按钮权限码、字典、默认管理员 `admin / 123456` 与三篇示例文章，可重复执行。
 - 修改配置项后同步更新本文件与 `server/.env.example`；`.env.example` 只列常用示例，未列出的配置项同样按 `GF_` 规则覆盖。
 

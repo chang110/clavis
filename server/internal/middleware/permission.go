@@ -1,7 +1,7 @@
 // 文件约定（详见 docs/architecture.md 的授权与 docs/extension.md）：
 //   - 职责：按 (HTTP method, 路由模板) 匹配 cl_api，再按当前用户角色判定 cl_role_api。
 //   - 规则：super_admin 直接放行；loginOnly 白名单（method + 完整路由模板）只要求登录；
-//     cl_api 未登记的接口只要求登录；已登记则需角色绑定且 cl_role.status=1；失败返回 40300。
+//     未登记 cl_api 的受保护接口默认拒绝；已登记则需任一启用角色绑定，失败返回 40300。
 //   - 数据访问：通过 GoFrame ORM 查询 cl_api / cl_role_api / cl_role；角色来自 Auth 中间件从 cl_user_role/cl_role(status=1) 实时加载并写入 ctx 的启用角色，不使用 access token 的 roles claims。
 //   - 禁止：不要在路由处理器里重复鉴权；新增模块的 API 由启动同步/接口同步写入 cl_api。
 //   - 修改白名单：只修改 loginOnlyRoutes，并与 docs/architecture.md、docs/extension.md 同步。
@@ -71,7 +71,7 @@ func checkPermission(ctx context.Context, user *model.ContextUser, method, route
 		return false, err
 	}
 	if apiId.IsNil() || apiId.Int64() == 0 {
-		return true, nil // 未登记到 cl_api 的接口只要求已登录
+		return false, nil // 未登记 cl_api 的受保护接口默认拒绝，仅 loginOnly 白名单放行
 	}
 	if len(user.Roles) == 0 {
 		return false, nil

@@ -213,7 +213,7 @@ app:
 
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
 - 内置角色 `super_admin`/`admin`/`user`：均不可删除、不可修改 code；`super_admin` 不可禁用，绕过所有权限判定（要求用户实时启用且绑定启用角色）；内置管理员账号 `admin` 不可删除、不可禁用，且不可移除其 `super_admin` 绑定
-- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
+- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未登记或未绑定任何 API 的受保护路径默认拒绝（`40300`，fail-closed），仅 `loginOnlyRoutes` 白名单与 `super_admin` 例外；命中失败返回 `40300`
 - 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`（`Auth` 按 HTTP 方法 + 完整路由模板匹配），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
 - 前端按钮级控制：`v-access:code="'system:user:create'"`

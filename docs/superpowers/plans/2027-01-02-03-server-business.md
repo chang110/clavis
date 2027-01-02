@@ -22,7 +22,7 @@
 - 测试使用真实 HTTP + 临时 SQLite（现有 `internal/cmd/TestMain` 已配置临时库并执行 `dbinit.Run`）。每个任务先提交测试（RED），再实现（GREEN）；测试间通过唯一后缀/查询结果断言，不依赖固定自增 ID 或执行顺序。
 
 **Review Focus:**
-- 认证与权限：refresh 轮换与旧令牌吊销、Cookie 属性、登出同时吊销 refresh/access、登录即可白名单是否只放行白名单内 method+路由模板、未登记 API 仅需登录、已登记 API 无权限 403、`super_admin` 放行且受保护。
+- 认证与权限：refresh 轮换与旧令牌吊销、Cookie 属性、登出同时吊销 refresh/access、登录即可白名单是否只放行白名单内 method+路由模板、未登记 API 默认拒绝（fail-closed）、已登记 API 无权限 403、`super_admin` 放行且受保护。
 - 数据一致性：写操作使用事务（用户角色绑定、角色分配、菜单/角色/API 关联清理、字典类型级联、文章软删除），幂等种子与重复执行 `db:init` 不产生重复数据、不依赖固定 ID。
 - 安全：任何响应不得返回密码哈希；创建/重置密码使用 bcrypt cost 10、6–64 个字符且 UTF-8 编码不超过 72 字节（超限返回 40000）；更新用户不可改 username/password；不能删除自己、内置 admin、super_admin 角色，不能改 super_admin code，不能移除 admin 的 super_admin 绑定。
 - 错误与契约：所有响应符合 `{code,message,data}`；refresh 成功为纯字符串、失败走统一 401 JSON；参数校验/唯一冲突/资源不存在/内部错误状态码与文案正确。

@@ -51,12 +51,13 @@ func TestCheckPermission(t *testing.T) {
 		want   bool
 	}{
 		{"super_admin bypass", &model.ContextUser{Roles: []string{consts.RoleSuperAdmin}}, "GET", "/api/v1/system/users", true},
-		{"unregistered api only requires login", &model.ContextUser{Roles: []string{"admin"}}, "GET", "/api/v1/not-registered", true},
+		{"unregistered api denied by default", &model.ContextUser{Roles: []string{"admin"}}, "GET", "/api/v1/not-registered", false},
 		{"registered api bound role allowed", &model.ContextUser{Roles: []string{"admin"}}, "GET", "/api/v1/system/users", true},
 		{"registered api unbound role denied", &model.ContextUser{Roles: []string{"user"}}, "GET", "/api/v1/system/users", false},
 		{"registered api no roles denied", &model.ContextUser{}, "GET", "/api/v1/system/users", false},
 		{"registered api disabled role denied", &model.ContextUser{Roles: []string{"disabled"}}, "GET", "/api/v1/system/users", false},
-		{"other method not registered only requires login", &model.ContextUser{Roles: []string{"admin"}}, "POST", "/api/v1/system/users", true},
+		{"other method not registered denied by default", &model.ContextUser{Roles: []string{"admin"}}, "POST", "/api/v1/system/users", false},
+		{"loginOnly route allowed", &model.ContextUser{Roles: []string{"user"}}, "GET", "/api/v1/system/stats", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

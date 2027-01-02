@@ -36,3 +36,4 @@
 - 处理阶段 3 整分支评审：启动接口同步改由 `apiSyncPlugin` 在 GoFrame preBind 路由绑定后、开始监听前执行（未发现业务路由视为启动异常），修复首次部署 RBAC 不生效；refresh 改为原子消费旧 jti（gcache 加锁 / Redis `SET NX EX`）防止并发重放；登出对可解析令牌的黑名单写失败返回错误并保留 Cookie；用户创建/重置密码校验 bcrypt 72 字节上限并返回 40000；同步架构/配置/权限/后端文档、设计说明与计划
 - 处理阶段 3 PR 评审：Auth 中间件实时校验 `cl_user`（未软删且 `status=1`）并加载启用角色，禁用/软删/角色变更对旧 access token 立即生效（`super_admin` 绕过同受实时状态约束）；字典类型/数据更新 `status` 改为 `*int` + `required` + nil 校验，缺省不再静默禁用；内置角色 `super_admin`/`admin`/`user` 统一禁止删除与修改 code；用户名在 trim 后按 3–32 位校验；同步架构/后端/权限/扩展文档与设计说明
 - 处理阶段 3 PR 第二轮评审：禁止禁用 `super_admin` 角色与内置管理员账号 `admin`（完整更新与启停用接口同时拦截），避免唯一管理员被锁死；同步架构/后端/权限/扩展文档与设计说明，并补充对应测试
+- 处理阶段 3 PR 第三轮评审：Permission 改为 fail-closed，未登记 `cl_api` 的受保护接口默认拒绝 40300（仅 `loginOnlyRoutes` 白名单与 `super_admin` 放行），避免关闭启动同步或 API 管理改名/删除后普通登录用户越权访问；同步权限/架构/后端/扩展/配置文档、设计说明与计划，并补充对应测试

@@ -62,6 +62,60 @@ func findArticleByTitle(items []*model.ArticleItem, title string) *model.Article
 	return nil
 }
 
+// bindExampleArticleAPIs 为 user 角色登记示例文章 GET 路由并绑定，测试结束后清理夹具。
+func bindExampleArticleAPIs(t *testing.T) {
+	t.Helper()
+	roleID := roleIDByCode(t, "user")
+	routes := []struct {
+		name string
+		path string
+	}{
+		{"文章列表", "/api/v1/example/articles"},
+		{"文章详情", "/api/v1/example/articles/{id}"},
+	}
+	for _, route := range routes {
+		existing, err := g.DB().Model("cl_api").Where("method", http.MethodGet).Where("path", route.path).Value("id")
+		if err != nil {
+			t.Fatalf("query example api %s: %v", route.path, err)
+		}
+		var apiID int64
+		createdAPI := false
+		if existing.IsEmpty() {
+			apiID, err = g.DB().Model("cl_api").Data(g.Map{
+				"name": route.name, "method": http.MethodGet, "path": route.path, "group": "example",
+			}).InsertAndGetId()
+			if err != nil {
+				t.Fatalf("insert example api %s: %v", route.path, err)
+			}
+			createdAPI = true
+		} else {
+			apiID = existing.Int64()
+		}
+		bound, err := g.DB().Model("cl_role_api").Where("role_id", roleID).Where("api_id", apiID).Count()
+		if err != nil {
+			t.Fatalf("query example api binding %s: %v", route.path, err)
+		}
+		createdBind := false
+		if bound == 0 {
+			if _, err := g.DB().Model("cl_role_api").Data(g.Map{"role_id": roleID, "api_id": apiID}).Insert(); err != nil {
+				t.Fatalf("bind example api %s: %v", route.path, err)
+			}
+			createdBind = true
+		}
+		apiIDForCleanup := apiID
+		routePath := route.path
+		t.Cleanup(func() {
+			if createdBind {
+				_, _ = g.DB().Model("cl_role_api").Where("role_id", roleID).Where("api_id", apiIDForCleanup).Delete()
+			}
+			if createdAPI {
+				_, _ = g.DB().Model("cl_role_api").Where("api_id", apiIDForCleanup).Delete()
+				_, _ = g.DB().Model("cl_api").Where("id", apiIDForCleanup).Where("path", routePath).Delete()
+			}
+		})
+	}
+}
+
 func TestSeedExample(t *testing.T) {
 	ctx := context.Background()
 	systemIdx, exampleIdx := -1, -1
@@ -386,6 +440,7 @@ func TestExampleArticle(t *testing.T) {
 		})
 		userAccess, _ := mustLogin(t, base, username, "secret123")
 		userHeader := authHeader(userAccess)
+		bindExampleArticleAPIs(t)
 
 		list := listArticles(t, base, userHeader, "?page=1&pageSize=10")
 		if list.Total < len(exampleSeedArticles) {

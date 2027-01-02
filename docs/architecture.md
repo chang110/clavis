@@ -36,7 +36,7 @@ CORS → RequestLog → Response 通过 `s.Use` 全局挂载，覆盖所有请�
 2. `middleware.RequestLog()`：透传/生成 `X-Request-Id`，记录 method/path/最终状态码/耗时；位于 `Response` 外层以记录最终状态码
 3. `middleware.Response()`：统一响应 `{code, message, data}` 与错误码 → HTTP 状态映射；错误响应 `data` 恒为 `null`；错误与框架层/handler 写入的非 200 状态优先于已写缓冲（panic recover 文本与自写 5xx 文本会被丢弃并脱敏）；框架错误统一归一化（ValidationFailed/InvalidParameter→40000、CodeNotFound→40400、CodeInternalError/数据库/未知框架码→50000；Clavis 4xxxx 与业务 1xxxx 保留）；5xx 对外仅返回通用文案，完整错误写日志；未匹配路由（含方法不允许）的框架 404 经 `normalizeStatus` 输出统一 JSON；仅当 handler 已自行写出 200 响应（如 `/api/v1/auth/refresh` 纯字符串、`/api.json`、`/swagger`）时跳过包装
 4. `middleware.Auth(tokens)`：解析 `Authorization: Bearer`，校验签名/过期/类型/黑名单后实时查询 `cl_user`（未软删且 `status=1`）并从 `cl_user_role` JOIN `cl_role(status=1)` 加载启用角色写入 ctx；禁用/软删用户返回 40100，角色绑定或状态变化立即生效；免登录白名单 `POST /api/v1/auth/login`、`POST /api/v1/auth/refresh`（按 HTTP 方法 + 完整路由模板匹配）
-5. `middleware.Permission()`：使用 Auth 实时加载的角色；`super_admin` 直接放行（同样要求用户实时启用）；登录即可白名单 `loginOnlyRoutes`（`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`，按 method + 完整路由模板精确匹配）只要求登录；其余按 `(method, 路由模板)` 查 `cl_api`，未登记接口只要求登录；已登记接口需当前用户任一 `status=1` 的角色绑定 `cl_role_api`，失败返回 40300
+5. `middleware.Permission()`：使用 Auth 实时加载的角色；`super_admin` 直接放行（同样要求用户实时启用）；登录即可白名单 `loginOnlyRoutes`（`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`，按 method + 完整路由模板精确匹配）只要求登录；其余按 `(method, 路由模板)` 查 `cl_api`，未登记接口默认拒绝（40300），仅 `loginOnlyRoutes` 白名单与 `super_admin` 例外；已登记接口需当前用户任一 `status=1` 的角色绑定 `cl_role_api`，失败返回 40300
 
 路由模板通过 `currentRoute(r)` 从 `r.GetServeHandler().Handler.Router.Uri` 获取（如 `/api/v1/system/users/{id}`，未命中路由时为空），与 `cl_api.path` 存储形式一致。未匹配路由不会执行 Auth/Permission，直接由全局 CORS/RequestLog/Response 返回统一 404 JSON。
 
@@ -44,7 +44,7 @@ CORS → RequestLog → Response 通过 `s.Use` 全局挂载，覆盖所有请�
 
 - 路由扫描由 `internal/pkg/routeinfo.FromServer` 完成：只收集 `/api/v1/` 前缀、method 为 `GET/POST/PUT/DELETE/PATCH`、非中间件/非 hook/非通配符的路由，按 `(method, path)` 去重；`cl_api.path` 保存完整路由模板（如 `/api/v1/system/users/{id}`）。
 - 启动同步（`app.syncApiOnStart: true`，由 `apiSyncPlugin` 在 preBind 后、监听前执行）和 `POST /api/v1/system/apis/sync` 共用 `internal/logic/api.SyncWithServer`：事务内只插入缺失的 `(method, path)`，不删除手工维护的记录，随后调用 `seed.EnsureDefaultRoleAPIBindings`；若本次扫描未发现任何业务路由则返回错误并阻止启动。
-- 默认绑定：`admin` 绑定全部 `cl_api`；`user` 精确绑定 8 条登录/只读接口（`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`、`GET /api/v1/example/articles`、`GET /api/v1/example/articles/{id}`）；尚未注册的路由会跳过，重复同步幂等。
+- 默认绑定：`admin` 绑定全部 `cl_api`；`user` 精确绑定 8 条登录/只读接口（`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`、`GET /api/v1/example/articles`、`GET /api/v1/example/articles/{id}`）；尚未注册的路由会跳过，重复同步幂等；未登记 `cl_api` 的受保护接口默认返回 `40300`（fail-closed），同步完成前不会对普通登录用户放行。
 
 ## 鉴权与令牌
 
