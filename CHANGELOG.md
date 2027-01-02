@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-02
+
 ### Added
 
 - 仓库骨架：`.gitignore`、`.editorconfig`、`LICENSE`
@@ -40,6 +42,8 @@
 - 阶段 5 文档校对：`docs/configuration.md` 配置行为标题统一为「运行时配置行为」并补充前端标题/命名空间变量；`docs/development.md` 说明 `go test ./...` 含只读角色验收测试；设计说明补阶段 5 第 5 步落地与状态；`docs/roadmap.md` 标注阶段 5 验收进度、部署模板与文档定稿继续留阶段 6
 - 阶段 5 验收修复同步文档：`docs/architecture.md`、`docs/frontend.md`、`docs/roadmap.md` 与设计说明更新 `user/info.homePath` 动态首页路径与用户页角色列表权限门控，阶段 5 计划记录实际验收结果
 - 阶段 6 部署文档落地：`docs/deployment.md` 由占位改为完整部署指南（Compose 快速开始、环境变量、可选 Redis、首次初始化、HTTPS/Nginx、升级回滚、备份恢复、许可证与排查），并更新部署模板校验入口
+
+- 0.1.0 文档定稿：README/README.en、CONTRIBUTING、AGENTS、`docs/development.md`、`docs/configuration.md`、`docs/roadmap.md` 与设计说明同步发布状态、部署快速开始、环境变量与阶段 6 实况
 
 ### Fixed
 

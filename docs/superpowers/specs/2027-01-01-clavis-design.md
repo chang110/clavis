@@ -82,9 +82,11 @@ clavis/
 │   ├── pnpm-workspace.yaml
 │   └── turbo.json / package.json / ...
 ├── deploy/
-│   ├── docker-compose.yml                   # mysql + redis(可选) + server
+│   ├── docker-compose.yml                   # mysql + redis(可选) + server + web
 │   ├── Dockerfile.server
-│   └── nginx.conf                           # 生产前端反代示例
+│   ├── Dockerfile.web
+│   ├── nginx.conf                           # 生产前端反代示例
+│   └── .env.example                         # Compose 环境变量模板（占位值）
 ├── docs/
 │   ├── superpowers/specs/2027-01-01-clavis-design.md   # 本设计文档
 │   ├── superpowers/plans/                   # 实现计划
@@ -104,7 +106,8 @@ clavis/
 │   ├── ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml}
 │   └── copilot-instructions.md              # Copilot 自动读取的 AI 协作说明（指向 AGENTS.md）
 ├── scripts/
-│   └── check-docs.mjs                       # 文档链接、权限码一致性与文件头约定校验（CI docs-check）
+│   ├── check-docs.mjs                       # 文档链接、权限码一致性与文件头约定校验（CI docs-check）
+│   └── check-deploy.mjs                     # 部署模板静态校验与 compose 配置解析（make deploy-check）
 ├── AGENTS.md                                # AI 协作总则：必读文档、硬性约定、命令、检查清单（§12）
 ├── CLAUDE.md                                # 指向 AGENTS.md（Claude Code 自动读取）
 ├── CHANGELOG.md                             # Keep a Changelog，起始 0.1.0
@@ -420,7 +423,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 - job `server`：setup-go 1.25 → `go vet ./...` → `go test ./...` → `go build ./...`（工作目录 `server`）
 - job `web`：setup-node 24 + pnpm 10.33.4（`pnpm/action-setup@v4`，缓存 `web/pnpm-lock.yaml`）→ `pnpm install --frozen-lockfile` → `pnpm check:type`（= `turbo run typecheck`）→ `pnpm build:ele`（= `pnpm run build --filter=@vben/web-ele`）（工作目录 `web`）
 - job `license-check`：校验根 `LICENSE`、`web/LICENSE`（与上游 Vben 原文一致）、`THIRD_PARTY_NOTICES.md`、`web/README.md` 存在且非空（§9.2）
-- job `docs-check`：运行 `scripts/check-docs.mjs`，校验 Markdown 相对链接、必需文档存在且非空、`docs/permissions.md` 权限码与种子 SQL 一致（§10.5）
+- job `docs-check`：运行 `scripts/check-docs.mjs`，校验 Markdown 相对链接、必需文档存在且非空、`docs/permissions.md` 权限码与种子 SQL 一致（§10.5）；随后运行 `make deploy-check`（`scripts/check-deploy.mjs` 校验部署模板关键契约，检测到 Docker 时执行 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config -q`）
 
 ### 6.4 端到端验收（手动 + 冒烟脚本）
 
@@ -448,6 +451,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 > 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用；生产构建安全基线（移除统计脚本、运行时配置注入与 SecureLS）、删除上游演示路由/About/Profile、角色菜单只读叶子回显与 Node/pnpm 版本文档口径已同步校验；菜单标题当前取 `cl_menu.name` 为已知限制。
 > 阶段 5 已落地：设计 §6.4 第 5 步只读角色场景由 `TestAcceptanceReadonlyRole` 自动化覆盖（含 `homePath=/system/user` 断言）；文档按实现校对（配置行为标题、只读角色菜单/权限码说明、开发测试说明与路线图进度），`CHANGELOG.md` 的 `Unreleased` 整理阶段 5 条目（0.1.0 正式发布与部署模板留阶段 6）；真实 `db:init` 两次幂等、`smoke.sh` 与浏览器验收（管理员全页面 + 只读角色只读菜单/403）通过；验收缺陷已修复：`user/info.homePath` 动态取首个可访问页面路径、用户页无 `system:role:list` 不请求角色列表；记录见 `docs/superpowers/plans/2027-01-02-05-acceptance.md`。
+> 阶段 6 已落地：新增 `deploy/` Docker Compose 模板（MySQL 8 + 可选 Redis + server + Nginx web）、`Dockerfile.server`/`Dockerfile.web`、`.env.example` 与 `scripts/check-deploy.mjs`（`make deploy-check` 接入 CI `docs-check`）；`docs/deployment.md` 按实况重写，README/CONTRIBUTING/开发/配置/路线图/设计说明完成 0.1.0 定稿，`CHANGELOG.md` 归档 `0.1.0`（2027-01-02）；容器实栈与干净克隆走查结果记录在阶段 6 计划。
 
 ## 8. 关键决策记录
 
@@ -562,6 +566,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
   - `docs/*.md`
 - 检查 `docs/permissions.md` 中的权限码与模块 seed（`server/internal/bootstrap/seed/*.go` 中的 `permission` 字面量）一致（同一脚本中的简单集合比对）
 - 检查 §12.3 清单中的关键文件头部前 40 行含「约定」标记（§12.5）
+- 运行 `make deploy-check`（`scripts/check-deploy.mjs`）：校验 `deploy/` 模板、`.dockerignore`、Makefile/CI 接入与安全契约；检测到 Docker 时执行 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config -q`
 - 文档检查失败即阻断合并
 
 ## 11. 扩展规范（Extending Clavis）

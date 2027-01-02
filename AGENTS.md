@@ -19,6 +19,7 @@
 | 改表结构 | `docs/database.md` + `server/manifest/sql/{mysql,sqlite}.sql` 两份 + `gf gen dao` |
 | 改配置 | `docs/configuration.md` |
 | 改前端页面 / 菜单 | `docs/frontend.md` |
+| 改部署模板 / 镜像 / Nginx | `docs/deployment.md` |
 | 提 PR / 提交规范 | `CONTRIBUTING.md` |
 
 ## 硬性约定（不得违反）
@@ -46,6 +47,7 @@
 | 前端类型检查 | `cd web && pnpm check:type` |
 | 构建前端 | `cd web && pnpm build:ele` |
 | 文档与约定检查 | `node scripts/check-docs.mjs` |
+| 部署模板检查 | `make deploy-check` |
 
 ## 提交前检查清单
 
@@ -53,6 +55,7 @@
 - [ ] `cd web && pnpm check:type && pnpm build:ele`
 - [ ] `make license-check`
 - [ ] `node scripts/check-docs.mjs`
+- [ ] `make deploy-check`
 - [ ] 对应文档已更新（列出路径）
 - [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新
 - [ ] 无第三方项目痕迹
