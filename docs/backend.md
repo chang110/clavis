@@ -52,7 +52,7 @@ gf gen ctrl              # api -> internal/controller 骨架
 - 认证响应例外：`POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不是 JSON 包装），同时轮换 refresh Cookie；旧 refresh 经 `ConsumeRefreshToken` 原子消费（gcache 加锁 / Redis `SET NX EX`），并发重放仅一个成功；`logout` 对可解析的 access/refresh 吊销写失败时返回错误并保留 Cookie；其余接口统一 `{code, message, data}`
 - 密码校验：创建用户与重置密码要求 6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000` 中文提示）
 - 更新语义：保持原值的状态字段用 `*int`（nil 表示保持）；必填状态字段用 `*int` + `v:"required#请选择状态"` 并在 logic 补 nil 校验，禁止用 `int` 零值代表缺省导致静默覆盖
-- 用户名校验在 trim 后按 rune 长度 3–32 位判断；内置角色（`super_admin`、`admin`、`user`）不可删除、不可修改 `code`
+- 用户名校验在 trim 后按 rune 长度 3–32 位判断；内置角色（`super_admin`、`admin`、`user`）不可删除、不可修改 `code`，`super_admin` 不可禁用；内置管理员账号 `admin` 不可删除、不可禁用，且必须保留 `super_admin` 角色绑定
 - 软删除：`cl_user`、`cl_example_article` 含 `deleted_at`，GoFrame ORM 默认查询自动过滤；唯一性检查（用户名、示例种子标题等）使用 `Unscoped()` 包含软删除行；删除为写入 `deleted_at` 并在同一事务清理关联（如 `cl_user_role`、`cl_role_menu`/`cl_role_api`）
 - 事务：跨表写操作使用 `g.DB().Transaction(ctx, func(ctx, tx) error { ... })`；种子写入同样在事务内并幂等；数据库访问一律走 `dao`/`g.DB()`/`g.Model()`，**不写 MySQL 方言 SQL**
 - 所有列表接口统一分页参数 `page`（默认 1）、`pageSize`（默认 20，最大 100），响应 `{list, total, page, pageSize}`

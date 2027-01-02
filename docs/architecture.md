@@ -59,7 +59,7 @@ JWT 使用 HS256：access payload 含 `uid, username, roles[], typ=access, iss=c
 - 默认种子管理员 `admin / 123456`（bcrypt 存储，首次登录后修改）；登录校验用户名 + bcrypt 密码并拒绝禁用用户，错误密码或禁用用户统一返回 `10000` 业务错误与中文提示；refresh Cookie 名为 `clavis_refresh_token`（Path=/api/v1/auth、HttpOnly、SameSite=Lax、`Secure` 由配置控制）。
 - `POST /api/v1/auth/refresh` 读取 Cookie 并原子消费旧 refresh 的 jti（`ConsumeRefreshToken`，gcache 加锁 / Redis `SET NX EX`），只有消费成功的请求才重新签发 access + refresh 并轮换 Cookie，返回纯字符串新 access token；旧 refresh 重放或并发重放返回 40100。
 - `POST /api/v1/auth/logout` 吊销当前 refresh 与 Authorization access，两者均写入黑名单成功后才清除 Cookie；可解析令牌吊销失败时返回错误并保留 Cookie，无效或缺失令牌忽略；`GET /api/v1/user/info` 返回用户信息（`homePath=/dashboard/index`）；`GET /api/v1/menu/all` 返回按角色过滤的 Vben 路由树（仅 catalog/menu 节点，按 order 排序）。
-- 授权实时性：每次受保护请求由 Auth 中间件实时查询 `cl_user`（未软删且 `status=1`）与启用角色；用户被禁用/软删后旧 access token 立即返回 40100，角色绑定或角色状态变更立即按新角色判定，`super_admin` 绕过同样要求用户实时启用。
+- 授权实时性：每次受保护请求由 Auth 中间件实时查询 `cl_user`（未软删且 `status=1`）与启用角色；用户被禁用/软删后旧 access token 立即返回 40100，角色绑定或角色状态变更立即按新角色判定，`super_admin` 绕过同样要求用户实时启用；`super_admin` 角色不可禁用，内置管理员账号 `admin` 不可删除/禁用且必须保留 `super_admin` 绑定。
 
 ## 错误码
 

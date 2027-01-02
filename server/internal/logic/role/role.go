@@ -3,7 +3,7 @@
 //   - 该改哪里：角色字段/校验/权限规则变更改本文件并同步 api/system/v1/role.go 与 docs/extension.md；
 //     菜单绑定依赖 cl_role_menu/cl_menu，API 绑定依赖 cl_role_api/cl_api，删除角色需同步清理四张关联表；
 //     service 接口由 gf gen service 生成，controller 由 gf gen ctrl -m 生成。
-//   - 禁止事项：不要允许删除 super_admin 或修改其 code；不要信任分配请求中的 id（必须过滤存在目标）；
+//   - 禁止事项：不要允许删除或修改内置角色（super_admin/admin/user）的 code，也不要禁用 super_admin 角色；不要信任分配请求中的 id（必须过滤存在目标）；
 //     不要在控制器写业务/SQL；不要绕过 GoFrame ORM 写方言 SQL。
 //   - 相关文档：docs/extension.md、docs/backend.md、docs/permissions.md、docs/database.md、docs/architecture.md
 package role
@@ -113,7 +113,7 @@ func (s *sRole) Create(ctx context.Context, req *v1.RoleCreateReq) (res *v1.Role
 	return s.getRoleItem(ctx, newID)
 }
 
-// Update 更新角色字段；禁止修改内置角色（super_admin/admin/user）的 code，编码唯一忽略自身。
+// Update 更新角色字段；禁止修改内置角色（super_admin/admin/user）的 code，禁止禁用 super_admin，编码唯一忽略自身。
 func (s *sRole) Update(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.RoleUpdateRes, err error) {
 	existing, err := s.getRoleEntity(ctx, req.Id)
 	if err != nil {
@@ -143,6 +143,9 @@ func (s *sRole) Update(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.Role
 	}
 	if status != 0 && status != 1 {
 		return nil, gerror.NewCode(consts.CodeInvalidParam, "状态只能为0或1")
+	}
+	if existing.Code == consts.RoleSuperAdmin && status != 1 {
+		return nil, gerror.NewCode(consts.CodeBusiness, "内置超级管理员角色不允许禁用")
 	}
 	if _, err := g.DB().Model("cl_role").Ctx(ctx).Data(g.Map{
 		"code":       code,

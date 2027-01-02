@@ -212,7 +212,7 @@ app:
 ### 4.4 授权（RBAC）
 
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
-- 内置角色 `super_admin`/`admin`/`user`：均不可删除、不可修改 code；`super_admin` 绕过所有权限判定（要求用户实时启用且绑定启用角色）；不可移除内置管理员账号的绑定
+- 内置角色 `super_admin`/`admin`/`user`：均不可删除、不可修改 code；`super_admin` 不可禁用，绕过所有权限判定（要求用户实时启用且绑定启用角色）；内置管理员账号 `admin` 不可删除、不可禁用，且不可移除其 `super_admin` 绑定
 - 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
 - 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`（`Auth` 按 HTTP 方法 + 完整路由模板匹配），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
@@ -244,14 +244,14 @@ app:
 | GET | `/system/users` | 分页列表（`page, pageSize, keyword, status, roleId`） |
 | GET | `/system/users/{id}` | 详情（含 roleIds） |
 | POST | `/system/users` | 新增（username/password/nickname/email/phone/status/remark/roleIds） |
-| PUT | `/system/users/{id}` | 更新（不含密码；可更新 roleIds） |
+| PUT | `/system/users/{id}` | 更新（不含密码；可更新 roleIds；不可禁用内置管理员） |
 | DELETE | `/system/users/{id}` | 删除（软删除；不可删除自己与内置管理员） |
 | PUT | `/system/users/{id}/password` | 重置密码 `{password}` |
-| PUT | `/system/users/{id}/status` | 启用/禁用 `{status}` |
+| PUT | `/system/users/{id}/status` | 启用/禁用 `{status}`（不可禁用内置管理员） |
 | GET | `/system/roles` | 分页列表（`page, pageSize, keyword, status`） |
 | GET | `/system/roles/{id}` | 详情 |
 | POST | `/system/roles` | 新增 |
-| PUT | `/system/roles/{id}` | 更新 |
+| PUT | `/system/roles/{id}` | 更新（内置角色不可改 code，`super_admin` 不可禁用） |
 | DELETE | `/system/roles/{id}` | 删除（内置角色不可删） |
 | GET | `/system/roles/{id}/menus` | 已绑定菜单 id 列表 |
 | PUT | `/system/roles/{id}/menus` | 覆盖绑定菜单 `{menuIds}` |

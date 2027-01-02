@@ -4,7 +4,7 @@
 //     角色绑定查询依赖 cl_role/cl_user_role；当前登录用户从 model.UserFromCtx(ctx) 获取；
 //     service 接口由 gf gen service 生成，controller 由 gf gen ctrl -m 生成。
 //   - 禁止事项：不要在响应中返回 password 哈希；不要物理删除用户（写 deleted_at）；
-//     不要允许删除自己或内置 admin、移除 admin 的 super_admin 角色；不要绕过 GoFrame ORM 写方言 SQL。
+//     不要允许删除/禁用自己或内置 admin、移除 admin 的 super_admin 角色；不要绕过 GoFrame ORM 写方言 SQL。
 //   - 相关文档：docs/extension.md、docs/backend.md、docs/permissions.md、docs/database.md、docs/architecture.md
 package user
 
@@ -156,7 +156,7 @@ func (s *sUser) Create(ctx context.Context, req *v1.UserCreateReq) (res *v1.User
 	return s.getUserItem(ctx, newID)
 }
 
-// Update 更新可改字段与角色绑定；内置 admin 必须保留 super_admin 角色。
+// Update 更新可改字段与角色绑定；内置 admin 必须保持启用并保留 super_admin 角色。
 func (s *sUser) Update(ctx context.Context, req *v1.UserUpdateReq) (res *v1.UserUpdateRes, err error) {
 	existing, err := s.getUserEntity(ctx, req.Id)
 	if err != nil {
@@ -173,6 +173,9 @@ func (s *sUser) Update(ctx context.Context, req *v1.UserUpdateReq) (res *v1.User
 	if req.Status != nil {
 		if *req.Status != 0 && *req.Status != 1 {
 			return nil, gerror.NewCode(consts.CodeInvalidParam, "状态只能为0或1")
+		}
+		if *req.Status == 0 && existing.Username == consts.BuiltinAdminUsername {
+			return nil, gerror.NewCode(consts.CodeBusiness, "内置管理员不允许禁用")
 		}
 		data["status"] = *req.Status
 	}
@@ -269,13 +272,17 @@ func (s *sUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 	return &model.Empty{}, nil
 }
 
-// UpdateStatus 更新用户启停用状态（仅 0/1）。
+// UpdateStatus 更新用户启停用状态（仅 0/1）；禁止禁用内置 admin。
 func (s *sUser) UpdateStatus(ctx context.Context, req *v1.UserUpdateStatusReq) (res *v1.UserUpdateStatusRes, err error) {
-	if _, err := s.getUserEntity(ctx, req.Id); err != nil {
+	existing, err := s.getUserEntity(ctx, req.Id)
+	if err != nil {
 		return nil, err
 	}
 	if req.Status == nil || (*req.Status != 0 && *req.Status != 1) {
 		return nil, gerror.NewCode(consts.CodeInvalidParam, "状态只能为0或1")
+	}
+	if *req.Status == 0 && existing.Username == consts.BuiltinAdminUsername {
+		return nil, gerror.NewCode(consts.CodeBusiness, "内置管理员不允许禁用")
 	}
 	if _, err := g.DB().Model("cl_user").Ctx(ctx).Data(g.Map{
 		"status":     *req.Status,

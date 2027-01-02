@@ -69,7 +69,7 @@ func (c *ControllerV1) ArticleList(ctx context.Context, req *v1.ArticleListReq) 
 
 - 路径元数据示例：`g.Meta` + `path:"/example/articles/{id}" method:"get" tags:"ExampleArticle" summary:"文章详情"`；列表 `path:"/example/articles" method:"get"`，查询参数标注 `in:"query"`，路径参数 `in:"path"`
 - 中文校验消息直接写在标签中，如 `Title string json:"title" v:"required#请输入文章标题"`；`v:"required"` 对 `*int` 缺省同样生效
-- 更新类接口的可选保持字段用 `*int`（nil 表示保持）；必填状态字段用 `*int` + `v:"required#请选择状态"` 并在 logic 补 nil 校验，禁止用 `int` 零值代表缺省；用户名校验在 trim 后按 rune 3–32 位判断；内置角色（super_admin/admin/user）不可删除、不可修改 code
+- 更新类接口的可选保持字段用 `*int`（nil 表示保持）；必填状态字段用 `*int` + `v:"required#请选择状态"` 并在 logic 补 nil 校验，禁止用 `int` 零值代表缺省；用户名校验在 trim 后按 rune 3–32 位判断；内置角色（super_admin/admin/user）不可删除、不可修改 code，super_admin 不可禁用；内置管理员账号 admin 不可删除/禁用且必须保留 super_admin 绑定
 - 业务错误码：重复/冲突等业务错误用 `gcode.New(consts.CodeBusiness, ...)`（10000，HTTP 200）；参数/业务规则校验用 `consts.CodeInvalidParam`（40000）；资源不存在或已软删除用 `consts.CodeNotFound`（40400）；不要直接返回 GoFrame 内部错误码
 - 列表统一分页 `page`（默认 1）、`pageSize`（默认 20，最大 100，`model.NormalizePage`），响应 `{list,total,page,pageSize}`；新增/更新/详情返回 `*Item`，删除/状态切换返回 `model.Empty`（data `{}`）
 - 写库走 GoFrame ORM（`dao`/`g.DB()`/`g.Model()`，不写 MySQL 方言 SQL）；跨表写与种子使用 `g.DB().Transaction`；软删除写 `deleted_at`，更新/查询条件排除已软删除行
