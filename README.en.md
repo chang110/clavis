@@ -15,7 +15,7 @@ Clavis is an open-source admin framework: **GoFrame v2** backend + **Vue Vben Ad
 
 ## Quick Start
 
-> `server/` and `web/` land in later milestones; this repository is at the skeleton stage.
+> The backend `server/` provides the GoFrame foundation (`cd server && go run main.go db:init` initializes SQLite); the frontend `web/` lands in a later stage.
 
 ```bash
 # backend (default SQLite)

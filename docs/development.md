@@ -15,7 +15,7 @@
 ```bash
 # 后端（默认 SQLite）
 cd server
-go run main.go db:init   # 建表 + 种子（幂等）
+go run main.go db:init   # 建表 + 种子（幂等，可重复执行）
 go run main.go           # :8000，OpenAPI 在 /api.json 与 /swagger
 
 # 前端
@@ -23,6 +23,10 @@ cd web
 pnpm install
 pnpm dev:ele             # :5777，代理 /api -> http://127.0.0.1:8000
 ```
+
+- 默认 SQLite 数据文件为 `server/clavis.db`（已被 `.gitignore` 忽略）
+- 可在 `server/` 下执行 `cp .env.example .env`，通过 `GF_` 环境变量覆盖配置（`server/.env` 已被忽略，禁止提交真实密钥）；启动前必须在 `.env` 或进程环境变量设置至少 32 字节随机 `jwt.secret`（如 `GF_JWT_SECRET=$(openssl rand -hex 32)`），空值、占位值或过短会拒绝启动；例如 `GF_SERVER_ADDRESS=127.0.0.1:18000 go run main.go`
+- `go run main.go db:init` 可重复执行（DDL 与种子均幂等）
 
 默认账号：`admin / 123456`。
 
@@ -52,6 +56,7 @@ node scripts/check-docs.mjs
 | 类型检查 | `cd web && pnpm check:type` |
 | 构建前端 | `cd web && pnpm build:ele` |
 | 文档检查 | `node scripts/check-docs.mjs` |
+| 后端测试 | `cd server && go vet ./... && go test ./...` |
 | 冒烟测试 | `bash server/hack/smoke.sh` |
 
 根目录还提供便捷 Makefile 目标：`make docs-check`、`make license-check` 等（见根 `Makefile`）。
@@ -64,11 +69,12 @@ GitHub Actions（`.github/workflows/ci.yml`）在 push 到 `main` 与所有 Pull
 |---|---|---|
 | `license-check` | `make license-check` | 校验 `LICENSE`、`THIRD_PARTY_NOTICES.md` 关键内容 |
 | `docs-check` | `node scripts/check-docs.mjs` | 校验必需文档、链接、文件头约定、权限码一致性 |
+| `server` | `go vet ./...` + `go test ./...` + `go build ./...` | working-directory `server`，Go 1.25 |
 
-后续阶段将追加 `server`（`go vet` + `go test` + `go build`）与 `web`（`pnpm check:type` + `pnpm build:ele`）job；修改检查规则时同步更新本文件与 PR 模板。
+已包含 `server` job；后续阶段追加 `web` job 与 `web/LICENSE` 校验。修改检查规则时同步更新本文件与 PR 模板。
 
 ## 常见问题
 
 - **Go 版本不够**：确认 `go env GOTOOLCHAIN` 为 `auto`（必要时 `go env -w GOTOOLCHAIN=auto`），或安装 Go 1.25+
 - **pnpm 版本不对**：执行 `corepack enable`，或 `npm i -g pnpm@11.16.0`
-- **端口占用**：改 `server/manifest/config/config.yaml` 的 `server.address`
+- **端口占用**：改 `server/manifest/config/config.yaml` 的 `server.address`，或用 `GF_SERVER_ADDRESS` 覆盖

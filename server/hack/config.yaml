@@ -1,0 +1,8 @@
+# 约定（详见 docs/backend.md）：
+# - 本文件仅供开发期 `gf gen dao` 等代码生成使用，不参与服务运行。
+# - 连接信息仅指向本地 SQLite（server/clavis.db），不得写入真实生产密钥。
+# - 改 DDL 后先执行 `cd server && go run main.go db:init`，再执行 `gf gen dao`。
+gfcli:
+  gen:
+    dao:
+      link: "sqlite::@file(./clavis.db)"

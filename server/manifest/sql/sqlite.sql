@@ -1,0 +1,133 @@
+-- 约定（详见 docs/database.md）：
+-- - 本文件只放建表 DDL；种子数据在 server/internal/bootstrap/seed（不要在此写 INSERT）。
+-- - 与 mysql.sql 必须同步修改（表/字段/唯一约束/索引语义一致）；修改后执行 `cd server && go run main.go db:init && gf gen dao`。
+-- - SQLite 的索引需单独 CREATE INDEX IF NOT EXISTS；唯一约束用命名的 UNIQUE 约束；表结构必须幂等。
+
+CREATE TABLE IF NOT EXISTS cl_user (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username VARCHAR(64) NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  nickname VARCHAR(64) NOT NULL DEFAULT '',
+  avatar VARCHAR(255) NOT NULL DEFAULT '',
+  email VARCHAR(128) NOT NULL DEFAULT '',
+  phone VARCHAR(32) NOT NULL DEFAULT '',
+  status INTEGER NOT NULL DEFAULT 1,
+  remark VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL,
+  CONSTRAINT uk_cl_user_username UNIQUE (username)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_user_status ON cl_user (status);
+
+CREATE TABLE IF NOT EXISTS cl_role (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code VARCHAR(64) NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 1,
+  remark VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_role_code UNIQUE (code)
+);
+
+CREATE TABLE IF NOT EXISTS cl_user_role (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id BIGINT NOT NULL,
+  role_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_user_role UNIQUE (user_id, role_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_user_role_role_id ON cl_user_role (role_id);
+
+CREATE TABLE IF NOT EXISTS cl_menu (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  parent_id BIGINT NOT NULL DEFAULT 0,
+  type VARCHAR(16) NOT NULL DEFAULT 'menu',
+  name VARCHAR(64) NOT NULL,
+  path VARCHAR(255) NOT NULL DEFAULT '',
+  component VARCHAR(255) NOT NULL DEFAULT '',
+  redirect VARCHAR(255) NOT NULL DEFAULT '',
+  icon VARCHAR(64) NOT NULL DEFAULT '',
+  order_no INTEGER NOT NULL DEFAULT 0,
+  permission VARCHAR(128) NOT NULL DEFAULT '',
+  status INTEGER NOT NULL DEFAULT 1,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  keep_alive INTEGER NOT NULL DEFAULT 0,
+  affix_tab INTEGER NOT NULL DEFAULT 0,
+  forbidden_visible INTEGER NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_menu_name UNIQUE (name)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_menu_parent_id ON cl_menu (parent_id);
+
+CREATE TABLE IF NOT EXISTS cl_role_menu (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  role_id BIGINT NOT NULL,
+  menu_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_role_menu UNIQUE (role_id, menu_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_role_menu_menu_id ON cl_role_menu (menu_id);
+
+CREATE TABLE IF NOT EXISTS cl_api (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name VARCHAR(128) NOT NULL,
+  method VARCHAR(16) NOT NULL,
+  path VARCHAR(255) NOT NULL,
+  "group" VARCHAR(64) NOT NULL DEFAULT '',
+  remark VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_api_method_path UNIQUE (method, path)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_api_group ON cl_api ("group");
+
+CREATE TABLE IF NOT EXISTS cl_role_api (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  role_id BIGINT NOT NULL,
+  api_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_role_api UNIQUE (role_id, api_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_role_api_api_id ON cl_role_api (api_id);
+
+CREATE TABLE IF NOT EXISTS cl_dict_type (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code VARCHAR(64) NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  status INTEGER NOT NULL DEFAULT 1,
+  remark VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_dict_type_code UNIQUE (code)
+);
+
+CREATE TABLE IF NOT EXISTS cl_dict_data (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  type_code VARCHAR(64) NOT NULL,
+  label VARCHAR(128) NOT NULL,
+  value VARCHAR(128) NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 1,
+  remark VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT uk_cl_dict_data_type_value UNIQUE (type_code, value)
+);
+CREATE INDEX IF NOT EXISTS idx_cl_dict_data_type_code ON cl_dict_data (type_code);
+
+CREATE TABLE IF NOT EXISTS cl_example_article (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title VARCHAR(255) NOT NULL,
+  category VARCHAR(64) NOT NULL DEFAULT '',
+  status INTEGER NOT NULL DEFAULT 1,
+  author VARCHAR(64) NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cl_example_article_category ON cl_example_article (category);
