@@ -11,6 +11,11 @@ import (
 )
 
 type ISystemV1 interface {
+	MenuList(ctx context.Context, req *v1.MenuListReq) (res *v1.MenuListRes, err error)
+	MenuGet(ctx context.Context, req *v1.MenuGetReq) (res *v1.MenuGetRes, err error)
+	MenuCreate(ctx context.Context, req *v1.MenuCreateReq) (res *v1.MenuCreateRes, err error)
+	MenuUpdate(ctx context.Context, req *v1.MenuUpdateReq) (res *v1.MenuUpdateRes, err error)
+	MenuDelete(ctx context.Context, req *v1.MenuDeleteReq) (res *v1.MenuDeleteRes, err error)
 	RoleList(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleListRes, err error)
 	RoleGet(ctx context.Context, req *v1.RoleGetReq) (res *v1.RoleGetRes, err error)
 	RoleCreate(ctx context.Context, req *v1.RoleCreateReq) (res *v1.RoleCreateRes, err error)
