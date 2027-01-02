@@ -23,7 +23,7 @@
 
 1. `server/api/system/v1/user.go` 增加 Req/Res（`g.Meta` 的 path **不写** `/api/v1` 前缀，入参用 `v:` 校验）
 2. `cd server && gf gen ctrl`，在 `internal/controller/system/` 实现方法，转发到 `service.User()` 对应方法
-3. 在 `internal/logic/system/user/` 实现业务，`gf gen service` 更新 `internal/service`
+3. 在 `internal/logic/user/` 实现业务，`gf gen service` 更新 `internal/service`
 4. 权限码：优先复用已有（如 `system:user:update`）；确需新增则在 `internal/bootstrap/seed/seed_system.go` 增加按钮节点与 `permission`
 5. API 记录：无需手工处理（阶段 3 接入后，启动时 `app.syncApiOnStart` 自动补齐，或 `POST /api/v1/system/apis/sync`）
 6. 后台「角色管理」给角色授权（分配 API / 菜单）
@@ -36,7 +36,7 @@
 2. `cd server && gf gen dao` 生成 `dao` / `entity` / `do`
 3. `server/api/<module>/v1/<entity>.go` 定义接口
 4. `gf gen ctrl` 生成骨架并在 `internal/controller/<module>/` 实现，模块导出 `NewV1()`
-5. `internal/logic/<module>/<entity>.go` 实现业务，`gf gen service`
+5. `internal/logic/<name>/<name>.go` 实现业务（一级目录，如 `internal/logic/user/`、`internal/logic/example/`；`gf gen service` 只扫描 `internal/logic` 的直接子目录，不要再嵌套层级），`gf gen service`
 6. `internal/cmd/router.go` 的 `group.Bind(...)` 加一行（**唯一手工登记点**）
 7. 新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedSystem`），写菜单/按钮权限/字典；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）登记
 8. 补测试（logic 单测 + 集成用例）

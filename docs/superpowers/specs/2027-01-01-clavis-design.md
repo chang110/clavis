@@ -592,7 +592,7 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
        return nil, service.User().BatchDisable(ctx, req.Ids)
    }
    ```
-3. **业务实现**（`internal/logic/system/user/`）：在对应 logic 文件新增方法，`gf gen service` 更新 `internal/service` 接口
+3. **业务实现**（`internal/logic/user/`）：在对应 logic 文件新增方法，`gf gen service` 更新 `internal/service` 接口
 4. **权限码**：优先复用已有权限码（如 `system:user:update`）；确需新权限码时，在 `internal/bootstrap/seed/seed_system.go` 的「用户管理」按钮节点下增加节点与 `permission`
 5. **API 记录**：无需手工处理——启动时 `app.syncApiOnStart` 自动补齐，或调 `POST /api/v1/system/apis/sync`
 6. **授权**：后台「角色管理 → 分配 API / 菜单」给目标角色勾选
