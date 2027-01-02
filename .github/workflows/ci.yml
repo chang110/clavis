@@ -1,5 +1,5 @@
 # 约定（详见 docs/development.md）：
-# - 本文件是 CI 唯一配置；检查项与本地命令一致（make license-check / node scripts/check-docs.mjs / server 测试 / web 类型检查与构建）
+# - 本文件是 CI 唯一配置；检查项与本地命令一致（make license-check / node scripts/check-docs.mjs / make deploy-check / server 测试 / web 类型检查与构建）
 # - 改检查规则时同步更新 docs/development.md 与 PR 模板
 # - web job 固定 pnpm 10.33.4，与 web/package.json 的 packageManager 一致
 name: CI
@@ -29,6 +29,8 @@ jobs:
           node-version: 24
       - name: 文档与约定检查
         run: node scripts/check-docs.mjs
+      - name: 部署模板检查
+        run: make deploy-check
 
   server:
     runs-on: ubuntu-latest

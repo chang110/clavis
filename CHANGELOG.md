@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-02
+
 ### Added
 
 - 仓库骨架：`.gitignore`、`.editorconfig`、`LICENSE`
@@ -28,6 +30,8 @@
 - 前端构建安全基线：移除生产 HTML 的第三方统计脚本与 `window` 运行时配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录/刷新请求启用 `withCredentials: true`；删除上游演示路由、About/Profile 页面、demos 语言包与个人中心入口模板
 - 阶段 5 自动化验收：新增 `server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole`，以真实 HTTP + 临时 SQLite 固定设计 §6.4 第 5 步只读角色场景（绑定 `System`/`SystemUser` 菜单、`SystemUserList` 只读按钮与 `GET /api/v1/system/users` API；`/auth/codes` 仅 `system:user:list`、`/menu/all` 仅用户管理、`/user/info.homePath=/system/user`、列表 200、写接口与未授权接口 403/40300 且不落库）
 - 阶段 5 真实端到端验收：临时 SQLite 连续两次 `db:init` 幂等、`server/hack/smoke.sh` 输出 `SMOKE OK`、Playwright 浏览器验收管理员 7 个菜单页面与只读角色用户管理页（只读菜单、无新增按钮、直连写接口 403/40300），无 500 与页面异常；临时进程/库/配置均已清理
+- 阶段 6 部署模板：`deploy/docker-compose.yml`（MySQL 8.4 + 可选 Redis 7 + server + web，健康检查/命名卷/必填环境变量）、`deploy/Dockerfile.server`、`deploy/Dockerfile.web`、`deploy/nginx.conf`、`deploy/.env.example` 与根 `.dockerignore`，镜像/静态产物随附 `LICENSE`、`THIRD_PARTY_NOTICES.md` 与 `web/LICENSE`
+- 部署模板校验：`scripts/check-deploy.mjs` 与 `make deploy-check`（静态契约检查 + 可用时 `docker compose config -q`），接入 CI `docs-check`
 
 ### Changed
 
@@ -37,9 +41,13 @@
 - 更新 `docs/frontend.md` 为已落地实况、`docs/extension.md` 补前端页面/API 实证与约定头、`docs/architecture.md`/`docs/roadmap.md`/`docs/development.md`/`docs/configuration.md`/设计说明与 README 同步阶段 4 现状；Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`
 - 阶段 5 文档校对：`docs/configuration.md` 配置行为标题统一为「运行时配置行为」并补充前端标题/命名空间变量；`docs/development.md` 说明 `go test ./...` 含只读角色验收测试；设计说明补阶段 5 第 5 步落地与状态；`docs/roadmap.md` 标注阶段 5 验收进度、部署模板与文档定稿继续留阶段 6
 - 阶段 5 验收修复同步文档：`docs/architecture.md`、`docs/frontend.md`、`docs/roadmap.md` 与设计说明更新 `user/info.homePath` 动态首页路径与用户页角色列表权限门控，阶段 5 计划记录实际验收结果
+- 阶段 6 部署文档落地：`docs/deployment.md` 由占位改为完整部署指南（Compose 快速开始、环境变量、可选 Redis、首次初始化、HTTPS/Nginx、升级回滚、备份恢复、许可证与排查），并更新部署模板校验入口
+
+- 0.1.0 文档定稿：README/README.en、CONTRIBUTING、AGENTS、`docs/development.md`、`docs/configuration.md`、`docs/roadmap.md` 与设计说明同步发布状态、部署快速开始、环境变量与阶段 6 实况
 
 ### Fixed
 
+- 阶段 6 部署走查修复：修正 Compose 入口（`entrypoint: ["/bin/sh", "-c"]` + `command` 串行执行 `db:init` 与主进程）及 server/web healthcheck（wget `-Y off` 避免容器代理使 127.0.0.1 健康检查返回 404）；Nginx 改用 Docker DNS 动态解析上游避免 server 容器重建后 502；移除 Dockerfile 未使用的 `# syntax` 指令避免拉取外部 dockerfile frontend 失败；同步 `scripts/check-deploy.mjs` 断言与部署文档
 - 统一响应中间件修复框架错误、panic 与未匹配路由路径：错误优先于已写缓冲，框架错误归一化为 40000/40400/50000，5xx 对外仅返回通用文案并记录完整错误；CORS/RequestLog/Response 改为全局中间件以覆盖未匹配路由与方法不匹配；移除对 Redis 适配器的隐式依赖并补充黑名单 Redis 客户端测试
 - 处理 PR 评审：CORS 默认改为显式本地来源，仅显式来源发送 credentials（`*` 不再允许 credentials）；错误响应 `data` 恒为 `null`；已写缓冲的非 200 响应同样归一化并脱敏；Auth 免登录白名单按 HTTP 方法 + 路由模板匹配；Redis 黑名单 TTL 向上取整且至少 1 秒；同步架构/配置/部署/后端文档与设计示例并补充对应测试
 - 处理第二轮 PR 评审：`jwt.secret` 改为必填且至少 32 字节，拒绝空值、公开占位值与过短密钥（`config.yaml` 默认留空，同步配置/开发/部署文档与设计说明）；计划中的 Response/Auth/CORS 示例与最终实现对齐，避免重新引入错误数据泄露、公开路由绕过与不安全 CORS 默认值
@@ -53,3 +61,4 @@
 - 阶段 5 整分支评审修复：`TestAcceptanceReadonlyRole` 增强 `menu/all` 断言（校验 `SystemUser` 无子节点，按钮节点不进入路由树），移除无效的 `Name == button` 检查
 - 阶段 5 浏览器验收修复：只读角色登录原固定跳转 `/dashboard/index` 导致 404，改为按当前角色可见菜单动态计算 `user/info.homePath`（首个可访问非隐藏页面，缺省 `/dashboard/index`，新增 `firstMenuPath` 单测）；只读用户访问用户管理页时若无 `system:role:list` 则跳过角色列表请求并回退显示角色 ID，避免多余 403
 - 处理阶段 5 PR 评审：`firstMenuPath` 先遍历子节点再跳过隐藏节点自身，隐藏目录下的可见子页面可正确作为首页路径并补充单测；修正配置文档中 `VITE_APP_TITLE` / `VITE_APP_NAMESPACE` 的配置文件来源（仅 `.env.development` / `.env.production`，`.env` 被忽略）
+- 处理阶段 6 PR 评审：修正部署/配置文档与计划中 MySQL DSN 密码需 URL 编码的错误说明，明确密码按字面值放入 DSN、原生驱动不做 URL 解码，推荐使用 hex 随机密码避免 Compose/.env 插值边界；同步 `docs/configuration.md`、`docs/deployment.md` 与阶段 6 计划

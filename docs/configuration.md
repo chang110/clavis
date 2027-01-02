@@ -42,10 +42,21 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 | `GF_DATABASE_DEFAULT_LINK` | `database.default.link` | `sqlite::@file(./clavis.db)` |
 | `GF_DATABASE_DEFAULT_DEBUG` | `database.default.debug` | `false` |
 | `GF_JWT_SECRET` | `jwt.secret` | 随机长串 |
+| `GF_JWT_ACCESSEXPIRE` | `jwt.accessExpire` | `30m` |
+| `GF_JWT_REFRESHEXPIRE` | `jwt.refreshExpire` | `168h` |
+| `GF_JWT_COOKIENAME` | `jwt.cookieName` | `clavis_refresh_token` |
+| `GF_JWT_COOKIESECURE` | `jwt.cookieSecure` | `true`（生产 HTTPS） |
+| `GF_APP_SYNCAPIONSTART` | `app.syncApiOnStart` | `true` |
 | `GF_REDIS_ADDRESS` | `redis.address` | `127.0.0.1:6379` |
 | `GF_CORS_ALLOWORIGINS` | `cors.allowOrigins` | `https://app.example` |
 
-常用环境变量示例见 `server/.env.example`；未列出的配置项同样可按上述 `GF_` 规则覆盖。
+常用环境变量示例见 `server/.env.example`；部署栈的 Compose 变量模板见 `deploy/.env.example`；未列出的配置项同样可按上述 `GF_` 规则覆盖。
+
+## 部署环境变量（Docker Compose）
+
+`deploy/.env.example` 是 Compose 栈变量模板（`MYSQL_ROOT_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`、`GF_JWT_SECRET`、`HTTP_PORT`、`GF_JWT_COOKIESECURE`、`GF_CORS_ALLOWORIGINS`、`GF_REDIS_ADDRESS`、`TZ`），完整说明与首次启动步骤见 [部署指南](./deployment.md)。
+
+Compose 把 `MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE` 直接拼入 `GF_DATABASE_DEFAULT_LINK`（`mysql:<user>:<password>@tcp(mysql:3306)/<db>?loc=Local&parseTime=true&charset=utf8mb4`）。数据库密码在 DSN 中按字面值传递，原生驱动不做 URL 解码，不要对 `MYSQL_PASSWORD` 做 URL 编码（否则会以编码后的字面值认证）；推荐用 `openssl rand -hex 24` 生成仅含字母数字的随机密码，避免 Compose/.env 插值与引号边界问题；生产经 HTTPS 访问时必须设置 `GF_JWT_COOKIESECURE=true`（本地纯 HTTP 试用为 `false`）。
 
 ## 前端环境变量
 
@@ -61,4 +72,4 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 
 开发代理：`web/apps/web-ele/vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`（`changeOrigin: true`、`ws: true`），不读取环境变量；后端修改监听地址/端口时需同步修改代理目标。前端环境要求 Node `^22.18.0 || ^24.0.0`、pnpm `10.33.4`（`web/package.json` 的 `packageManager`，可用 corepack 或 `npx -y pnpm@10.33.4`）。开发/检查/构建命令见 [前端开发指南](./frontend.md)。
 
-修改任何配置项后，请同步更新本文件与 `server/.env.example`。
+修改任何配置项后，请同步更新本文件与 `server/.env.example`（涉及 Compose 模板时同步 `deploy/.env.example` 与 `docs/deployment.md`）。
