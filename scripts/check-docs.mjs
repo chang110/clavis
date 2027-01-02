@@ -9,6 +9,8 @@
  *   2. Markdown 相对链接有效（逐行剥离围栏代码块与行内代码，忽略外链与锚点）
  *   3. 关键文件头部前 40 行含「约定」或 CONVENTION 注释（按 glob 匹配，文件不存在则跳过；测试文件除外）
  *   4. docs/permissions.md 权限码与 server/internal/bootstrap/seed/*.go 中的权限码一致（两者都存在且 seed 中已出现权限码时才检查）
+ *   5. 前端禁止出现第三方统计、运行时配置注入、SecureLS 与上游演示路由/品牌残留
+ *   6. 文档中的 Node/pnpm 版本与 web/package.json 基线一致
  * - 新增必需文档 / 关键文件 glob / 检查项时，同步更新本文件与 docs/development.md。
  */
 
@@ -201,6 +203,51 @@ if (existsSync(permsDoc) && existsSync(seedDir)) {
   }
 }
 
+
+// 5. 前端安全与上游残留检查
+const WEB_SCAN_PREFIXES = [
+  'web/apps/web-ele/',
+  'web/packages/',
+  'web/internal/',
+];
+const WEB_DANGEROUS_RE = /hm\.baidu\.com|_VBEN_ADMIN_PRO_APP_CONF_/;
+for (const rel of allFiles) {
+  if (!WEB_SCAN_PREFIXES.some((prefix) => rel.startsWith(prefix))) continue;
+  if (!/\.(html|js|ts|vue|json|ya?ml|css|scss|env)$/.test(rel)) continue;
+  const text = readFileSync(join(root, rel), "utf8");
+  if (WEB_DANGEROUS_RE.test(text)) fail(`前端源码禁止出现第三方统计或运行时配置注入: ${rel}`);
+}
+const APP_SOURCE_PREFIXES = [
+  'web/apps/web-ele/src/',
+];
+const APP_BRAND_RE = /ann\.vben@gmail\.com|avatar\.vercel\.sh|doc\.vben\.pro|demos\.vben|VBEN_DOC_URL|VBEN_GITHUB_URL/;
+for (const rel of allFiles) {
+  if (!APP_SOURCE_PREFIXES.some((prefix) => rel.startsWith(prefix))) continue;
+  if (!/\.(ts|vue|json)$/.test(rel)) continue;
+  const text = readFileSync(join(root, rel), "utf8");
+  if (APP_BRAND_RE.test(text)) fail(`应用源码残留上游演示/品牌内容: ${rel}`);
+}
+const appHtml = readFileSync(join(root, "web/apps/web-ele/index.html"), "utf8");
+if (appHtml.includes("_app.config.js") || appHtml.includes("_VBEN_ADMIN_PRO_APP_CONF_")) fail("index.html 禁止注入运行时配置脚本");
+const storesPkg = readFileSync(join(root, "web/packages/stores/package.json"), "utf8");
+if (storesPkg.includes("secure-ls")) fail("stores 包禁止依赖 secure-ls");
+const workspaceYaml = readFileSync(join(root, "web/pnpm-workspace.yaml"), "utf8");
+if (/^\s+secure-ls:/m.test(workspaceYaml)) fail("pnpm-workspace.yaml 禁止保留 secure-ls catalog");
+const lockfile = readFileSync(join(root, "web/pnpm-lock.yaml"), "utf8");
+for (const removed of ["apps/backend-mock", "apps/web-antd", "apps/web-antdv-next", "apps/web-naive", "apps/web-tdesign", "docs"]) {
+  if (new RegExp(`^  ${removed}:`, "m").test(lockfile)) fail(`pnpm-lock.yaml 残留已删除项目 importer: ${removed}`);
+}
+if (lockfile.includes("secure-ls@") || lockfile.includes("ant-design-vue@") || lockfile.includes("antdv-next@") || lockfile.includes("naive-ui@") || lockfile.includes("tdesign-vue-next@")) fail("pnpm-lock.yaml 残留已删除依赖");
+
+// 6. 版本文档一致性（以 web/package.json 的 packageManager / engines 为准）
+const webPackage = JSON.parse(readFileSync(join(root, "web/package.json"), "utf8"));
+const expectedPnpm = String(webPackage.packageManager || "").replace(/^pnpm@/, "");
+for (const rel of ["AGENTS.md", "CONTRIBUTING.md", "docs/development.md", "docs/frontend.md", "README.md", "README.en.md"]) {
+  if (!existsSync(join(root, rel))) continue;
+  const text = readFileSync(join(root, rel), "utf8");
+  if (/pnpm\s+11\.16|pnpm@11|\^24\.12/.test(text)) fail(`文档包含过期 Node/pnpm 版本: ${rel}`);
+  if (["AGENTS.md", "CONTRIBUTING.md", "docs/development.md", "docs/frontend.md"].includes(rel) && !text.includes(expectedPnpm)) fail(`文档缺少当前 pnpm 版本 ${expectedPnpm}: ${rel}`);
+}
 if (errors.length > 0) {
   console.error(`docs-check 失败（${errors.length} 项）：`);
   for (const e of errors) console.error(`  - ${e}`);

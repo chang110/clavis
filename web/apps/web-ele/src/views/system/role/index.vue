@@ -237,6 +237,18 @@ async function handleDelete(row: RoleApi.RoleItem) {
   }
 }
 
+function collectLeafMenuIds(items: MenuApi.MenuItem[]): number[] {
+  const leafIds: number[] = [];
+  for (const item of items) {
+    if (item.children && item.children.length > 0) {
+      leafIds.push(...collectLeafMenuIds(item.children));
+    } else {
+      leafIds.push(Number(item.id));
+    }
+  }
+  return leafIds;
+}
+
 async function openMenuDialog(row: RoleApi.RoleItem) {
   menuTarget.value = row;
   menuOptions.value = [];
@@ -249,7 +261,12 @@ async function openMenuDialog(row: RoleApi.RoleItem) {
     ]);
     menuOptions.value = tree;
     await nextTick();
-    menuTreeRef.value?.setCheckedKeys(binding.menuIds ?? []);
+    // 只回显叶子节点：父节点若被直接勾选会级联勾选全部后代，导致只读角色被授予写按钮权限。
+    const boundIds = new Set((binding.menuIds ?? []).map((id) => Number(id)));
+    const checkedLeafIds = collectLeafMenuIds(menuOptions.value).filter((id) =>
+      boundIds.has(id),
+    );
+    menuTreeRef.value?.setCheckedKeys(checkedLeafIds);
   } catch {
     menuDialogVisible.value = false;
   } finally {

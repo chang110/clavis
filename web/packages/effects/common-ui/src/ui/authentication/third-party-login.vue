@@ -18,7 +18,7 @@ defineOptions({
 
 const {
   auth: { dingding: dingdingAuthConfig },
-} = useAppConfig(import.meta.env, import.meta.env.PROD);
+} = useAppConfig(import.meta.env);
 </script>
 
 <template>

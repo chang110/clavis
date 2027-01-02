@@ -25,11 +25,13 @@
 - 阶段 4 前端集成：Vben Admin v5.7.0 裁剪为单应用 `web/apps/web-ele`（保留 `web/LICENSE`、`web/README.md` 记录上游基线与修改清单），偏好/环境/开发代理调整，API 层（认证、系统模块、文章）与 8 个页面（登录、首页统计、用户、角色、菜单、接口、字典、文章）
 - 前端 CI `web` job（Node 24 + pnpm 10.33.4：`install --frozen-lockfile`、`check:type`、`build:ele`）、`Makefile license-check` 增加 `web/LICENSE`/`web/README.md` 校验、`THIRD_PARTY_NOTICES.md` 补充 npm 依赖与 Go bcrypt 依赖说明
 - 前端端到端冒烟：Playwright 真实浏览器覆盖登录、首页统计与用户/角色/菜单/接口/字典/文章六组 CRUD/分配/同步，全部通过且无控制台错误与 500
+- 前端构建安全基线：移除生产 HTML 的第三方统计脚本与 `window` 运行时配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录/刷新请求启用 `withCredentials: true`；删除上游演示路由、About/Profile 页面、demos 语言包与个人中心入口模板
 
 ### Changed
 
 - `app.syncApiOnStart` 启动接口同步已生效并补充默认角色 API 绑定，同步失败阻止启动；默认 CORS 来源为本地 5777，仅显式来源发送 credentials
 - 更新 `docs/development.md`、`docs/configuration.md`、`docs/architecture.md`、`docs/database.md`、`docs/permissions.md` 与 README 中英文的阶段 3 现状、默认管理员、种子与冒烟说明
+- 清理已删除应用的 `pnpm-workspace.yaml` catalog 与 `pnpm-lock.yaml` 残留（ant-design-vue/antdv-next/naive-ui/tdesign-vue-next/secure-ls/vitepress 等）；`AGENTS.md`/`CONTRIBUTING.md` 与 `docs/frontend.md`/设计说明的 Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`，`check-docs` 增加版本文档一致性校验
 - 更新 `docs/frontend.md` 为已落地实况、`docs/extension.md` 补前端页面/API 实证与约定头、`docs/architecture.md`/`docs/roadmap.md`/`docs/development.md`/`docs/configuration.md`/设计说明与 README 同步阶段 4 现状；Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`
 
 ### Fixed
@@ -42,3 +44,4 @@
 - 处理阶段 3 PR 第二轮评审：禁止禁用 `super_admin` 角色与内置管理员账号 `admin`（完整更新与启停用接口同时拦截），避免唯一管理员被锁死；同步架构/后端/权限/扩展文档与设计说明，并补充对应测试
 - 处理阶段 3 PR 第三轮评审：Permission 改为 fail-closed，未登记 `cl_api` 的受保护接口默认拒绝 40300（仅 `loginOnlyRoutes` 白名单与 `super_admin` 放行），避免关闭启动同步或 API 管理改名/删除后普通登录用户越权访问；同步权限/架构/后端/扩展/配置文档、设计说明与计划，并补充对应测试
 - 阶段 4 冒烟修复：角色分配菜单/接口前端按后端 `{menuIds}` / `{apiIds}` 包装对象解包（`api/system/role.ts` 增加 `MenuBinding`/`ApiBinding`，`views/system/role/index.vue` 使用包装字段），修复分配对话框打开异常与勾选不持久化
+- 处理阶段 4 整分支评审：角色分配菜单回显只勾选叶子节点（避免父节点级联勾选全部后代，导致只读角色被授予写按钮权限）；移除生产统计脚本/运行时配置注入/SecureLS/演示路由/About/Profile/个人中心入口；登录与刷新启用 withCredentials；补齐 Makefile/check-docs 安全、品牌、lockfile 与版本口径校验；菜单标题英文作为已知限制写入设计说明

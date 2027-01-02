@@ -15,6 +15,9 @@ license-check:
 	grep -q "Vben" THIRD_PARTY_NOTICES.md
 	grep -q "v5.7.0" web/README.md
 	grep -q "vbenjs/vue-vben-admin" web/README.md
+	! grep -R -n --include="*.ts" --include="*.vue" --include="*.html" --include="*.json" --include="*.js" --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.turbo -E "hm\.baidu\.com|_VBEN_ADMIN_PRO_APP_CONF_" web/apps/web-ele web/packages web/internal
+	! grep -q "secure-ls" web/packages/stores/package.json web/pnpm-workspace.yaml web/pnpm-lock.yaml
+	! test -e web/apps/web-ele/src/router/routes/modules/vben.ts
 
 server-db-init:
 	cd server && go run main.go db:init

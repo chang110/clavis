@@ -311,7 +311,7 @@ app:
 约定：
 
 - `component` 使用 `/模块/页面/index`（Vben 归一化后映射到 `web/apps/web-ele/src/views/<path>.vue`）；外链使用 `IFrameView`
-- `meta.title` 直接返回中文标题（Vben i18n 未命中时原样显示）
+- `meta.title` 当前取 `cl_menu.name`（Vben i18n 未命中时原样显示）；`cl_menu` 暂无独立中文标题字段，中文标题需后续扩展菜单表与接口（已知限制，见 §7 阶段 4 说明）
 - `meta` 可选字段：`icon, order, affixTab, keepAlive, hideInMenu, menuVisibleWithForbidden`
 - 菜单排序按 `order_no`，`status=0` 的菜单不返回
 - 用户菜单 = 其所有启用角色的菜单并集；`super_admin` 返回全部启用菜单
@@ -363,11 +363,12 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 - `.env.development`：`VITE_GLOB_API_URL=/api/v1`、`VITE_NITRO_MOCK=false`
 - `.env.production`：`VITE_GLOB_API_URL=/api/v1`
 - Vite dev 代理：`/api` → `http://127.0.0.1:8000`（保留路径前缀，后端路由即 `/api/v1/...`）
-- 删除 `src/views/demos` 与相关路由/菜单引用
+- 删除 `src/views/demos`、`src/router/routes/modules/vben.ts`（上游演示路由）、`src/views/_core/about`、`src/views/_core/profile` 与 demos 语言包等演示/个人中心残留
+- 安全基线（阶段 4 已落地）：生产构建移除第三方统计脚本与运行时 `window` 配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录与刷新请求均设置 `withCredentials: true`
 
 ### 5.2 API 层
 
-- `src/api/core/*` 保持 Vben 约定（`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/codes`、`/user/info`、`/menu/all`），仅调整 `refreshTokenApi` 的类型为返回字符串（匹配后端纯字符串返回）
+- `src/api/core/*` 保持 Vben 约定（`/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/codes`、`/user/info`、`/menu/all`），调整 `refreshTokenApi` 的类型为返回字符串（匹配后端纯字符串返回），登录/刷新/登出请求均设置 `withCredentials: true` 以携带 refresh Cookie
 - 新增：
   - `src/api/system/user.ts`、`role.ts`、`menu.ts`、`api.ts`、`dict.ts`
   - `src/api/example/article.ts`
@@ -427,7 +428,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 4. 浏览器登录 `admin / 123456` → 进入首页 → 各菜单可访问
 5. 新建角色（仅绑定用户列表 API）→ 新建用户绑定该角色 → 登录该用户：菜单只显示用户管理、无新增按钮、直接请求新增接口返回 403
 6. `curl` 冒烟脚本（`server/hack/smoke.sh`）：登录 → 取 codes → 列表 → 建文章 → 删文章，全部成功
-7. 阶段 4 自动化 UI 冒烟已用 Playwright（Chromium）在临时 SQLite 库上完成：登录 → 首页 5 项统计非 0 → 用户（新增/编辑/重置密码/启停用/删除）→ 角色（创建/分配菜单/分配接口/删除）→ 菜单（目录/菜单/按钮新增、权限码 `/auth/codes` 校验、删除）→ 接口（分页/同步/新增/搜索/编辑/删除）→ 字典（类型/数据增改删、删除级联提示）→ 文章（新增/编辑/删除），六组均通过、无控制台错误与 500；临时库端口使用 `GF_SERVER_ADDRESS=127.0.0.1:18000`（避开被占用的 8000），冒烟后清理临时配置与临时库
+7. 阶段 4 自动化 UI 冒烟已用 Playwright（Chromium）在临时 SQLite 库上完成：登录 → 首页 5 项统计非 0 → 用户（新增/编辑/重置密码/启停用/删除）→ 角色（创建/分配菜单/分配接口/删除）→ 菜单（目录/菜单/按钮新增、权限码 `/auth/codes` 校验、删除）→ 接口（分页/同步/新增/搜索/编辑/删除）→ 字典（类型/数据增改删、删除级联提示）→ 文章（新增/编辑/删除），六组均通过、无控制台错误与 500；临时库端口使用 `GF_SERVER_ADDRESS=127.0.0.1:18000`（避开被占用的 8000），冒烟后清理临时配置与临时库；并补充回归：角色分配菜单仅含只读子按钮的父菜单回显只勾选叶子、保存不授予写按钮权限，生产构建无统计脚本/运行时配置注入/SecureLS/演示路由残留，角色菜单只读叶子回显、生产构建与版本文档校验通过
 
 ## 7. 实现顺序
 
@@ -442,7 +443,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 5 | 测试补齐 + 端到端验收 | 全部文档随实现校对；`CHANGELOG.md` 整理 `0.1.0` 内容 | `go test ./...` 全绿，`pnpm check:type && pnpm build:ele` 通过，人工验收 §6.4 |
 | 6 | deploy 模板（`deploy/docker-compose.yml`、`Dockerfile.server`、`nginx.conf`） + 文档收口复核 | `docs/deployment.md`、`docs/roadmap.md`、README 中英文定稿、CONTRIBUTING 完整、`CHANGELOG.md` 发布 `0.1.0` | 新人照 README 从零跑起项目，docs 无过期内容 |
 
-> 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用。
+> 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用；生产构建安全基线（移除统计脚本、运行时配置注入与 SecureLS）、删除上游演示路由/About/Profile、角色菜单只读叶子回显与 Node/pnpm 版本文档口径已同步校验；菜单标题当前取 `cl_menu.name` 为已知限制。
 
 ## 8. 关键决策记录
 

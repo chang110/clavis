@@ -220,12 +220,6 @@ interface ApplicationPluginOptions extends CommonPluginOptions {
    */
   dayjs?: boolean;
   /**
-   * 是否抽离配置文件
-   * @default false
-   * @description 在构建时抽离配置文件
-   */
-  extraAppConfig?: boolean;
-  /**
    * 是否开启 HTML 插件
    * @default true
    */

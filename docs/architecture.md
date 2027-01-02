@@ -65,9 +65,10 @@ JWT 使用 HS256：access payload 含 `uid, username, roles[], typ=access, iss=c
 
 - 前端位于 `web/`，基于 Vue Vben Admin 5.7.0 裁剪为单应用 `web/apps/web-ele`（Element Plus），保留 `packages/`、`internal/` 以便同步上游；`web/LICENSE` 与 `web/README.md` 记录上游基线（v5.7.0 / commit `63a38dce49ba109f61607994e21ba921d8e970e9`）、许可与修改清单。
 - 启动：加载 `preferences.ts` 覆盖（`accessMode: 'backend'`、`enableRefreshToken: true`、默认首页 `/dashboard/index`、本地 logo `/clavis-logo.svg` 与头像 `/clavis-avatar.svg`）→ 路由守卫校验登录 → `getAllMenusApi` 取后端菜单树 → `router/access.ts` 用 `import.meta.glob('../views/**/*.vue')` 匹配 `component` 生成动态路由 → 渲染页面。
-- 认证：`api/core/auth.ts` 负责登录/刷新/登出/权限码；`requestClient` 自动解包 `{code,message,data}`，401 触发 `refreshTokenApi`（后端返回纯字符串并轮换 Cookie）；`logoutApi` 通过 `baseRequestClient` 附带 `Authorization: Bearer <access>` 调用 `/auth/logout`，确保后端同时吊销 access 与 refresh。
+- 认证：`api/core/auth.ts` 负责登录/刷新/登出/权限码；`requestClient` 自动解包 `{code,message,data}`，401 触发 `refreshTokenApi`（后端返回纯字符串并轮换 Cookie）；`loginApi`、`refreshTokenApi` 与 `logoutApi` 均启用 `withCredentials: true`，`logoutApi` 通过 `baseRequestClient` 附带 `Authorization: Bearer <access>` 调用 `/auth/logout`，确保后端同时吊销 access 与 refresh。
 - 页面与 API：`views/dashboard/index.vue`（统计卡片）、`views/system/{user,role,menu,api,dict}/index.vue`、`views/example/article/index.vue`；接口集中在 `api/system/*.ts` 与 `api/example/article.ts`；按钮权限统一用 `v-access:code`。
-- 菜单标题：`/menu/all` 返回的 `meta.title` 当前取 `cl_menu.name`（种子为英文路由标识）；菜单模型暂无独立中文标题字段，如需中文名称需扩展菜单表与接口。
+- 菜单标题：`/menu/all` 返回的 `meta.title` 当前取 `cl_menu.name`（种子为英文路由标识）；菜单模型暂无独立中文标题字段，如需中文名称需扩展菜单表与接口（已作为已知限制写入设计说明 §4.6/§7）。
+- 安全基线：生产构建移除第三方统计脚本与 `window` 运行时配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），应用配置仅来自 Vite env；删除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）与上游演示路由、About/Profile 页面、demos 语言包；`Makefile license-check` 与 `scripts/check-docs.mjs` 对统计脚本、运行时配置注入、演示/品牌残留、lockfile 残留与版本文档口径做校验。
 - 开发代理：`web/apps/web-ele/vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`；前端接口前缀 `VITE_GLOB_API_URL=/api/v1`。
 - 工具链与 CI：Node `^22.18.0 || ^24.0.0`、pnpm `10.33.4`；`web` CI job 用 Node 24 + pnpm 10.33.4 执行 `pnpm install --frozen-lockfile`、`pnpm check:type`、`pnpm build:ele`。详细说明见 [前端开发指南](./frontend.md)。
 

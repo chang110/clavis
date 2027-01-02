@@ -15,7 +15,7 @@
 - 删除演示与文档站点：`apps/backend-mock`、`playground`、`docs`、`.github`、`.changeset`、`tea.yaml`、`vben-admin.code-workspace`、上游多语言 README
 - 保留单应用：`apps/web-ele`（Element Plus）
 - 从 `pnpm-workspace.yaml` 移除 `docs` 与 `playground`；根 `package.json` 仅保留通用脚本与 `dev:ele` / `build:ele` / `check:type` 等
-- 删除 `apps/web-ele/src/views/demos` 与 `apps/web-ele/src/views/dashboard`，替换为 Clavis 自有首页与业务页面
+- 删除 `apps/web-ele/src/views/demos`、`src/views/_core/about`、`src/views/_core/profile`、`src/router/routes/modules/vben.ts`、`src/views/dashboard` 与 demos 语言包，替换为 Clavis 自有登录/首页与业务页面
 - 保留 `LICENSE` 与 `internal/vite-config/src/plugins/license.ts`，保留 `packages/`、`internal/` 的最小改动
 
 ## Clavis 修改清单
@@ -23,8 +23,9 @@
 - `apps/web-ele/src/preferences.ts`：覆盖应用名 `Clavis`、`accessMode: backend`、`enableRefreshToken: true`、首页 `/dashboard/index` 等偏好
 - `apps/web-ele/.env.development` / `.env.production`：接口前缀 `/api/v1`，关闭 mock
 - `apps/web-ele/vite.config.ts`：开发代理 `/api` 转发到后端 `http://127.0.0.1:8000` 并保留前缀
-- `apps/web-ele/src/api/core/auth.ts`：适配后端刷新令牌返回纯字符串；新增 `src/api/system/*`、`src/api/example/article.ts` 业务接口
+- `apps/web-ele/src/api/core/auth.ts`：适配后端刷新令牌返回纯字符串，登录/刷新/登出请求启用 `withCredentials: true`；新增 `src/api/system/*`、`src/api/example/article.ts` 业务接口
 - `apps/web-ele/src/views/`：登录页、首页、用户、角色、菜单、接口、字典、文章页面
+- 安全清理：移除生产 HTML 第三方统计脚本、运行时配置注入（extraAppConfig / `_app.config.js`）与 `SecureLS`（Pinia 持久化改用 `localStorage`）；登录页与布局删除上游模板/演示通知/品牌链接/个人中心入口；`pnpm-workspace.yaml` 与 lockfile 清理已删除应用和依赖残留
 - 同步更新根文档、`CHANGELOG.md`、`docs/frontend.md` 与 CI
 
 ## 同步上游

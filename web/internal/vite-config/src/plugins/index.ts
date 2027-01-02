@@ -19,7 +19,6 @@ import viteVueDevTools from 'vite-plugin-vue-devtools';
 
 import { viteArchiverPlugin } from './archiver';
 import { viteDayjsPlugin } from './dayjs';
-import { viteExtraAppConfigPlugin } from './extra-app-config';
 import { viteHtmlPlugin } from './html';
 import { viteImportMapPlugin } from './importmap';
 import { viteInjectAppLoadingPlugin } from './inject-app-loading';
@@ -104,7 +103,6 @@ async function loadApplicationPlugins(
     archiverPluginOptions,
     compress,
     compressTypes,
-    extraAppConfig,
     html,
     dayjs,
     i18n,
@@ -208,12 +206,6 @@ async function loadApplicationPlugins(
       plugins: () => {
         return [viteImportMapPlugin(importmapOptions)];
       },
-    },
-    {
-      condition: isBuild && extraAppConfig,
-      plugins: async () => [
-        await viteExtraAppConfigPlugin({ isBuild: true, root: process.cwd() }),
-      ],
     },
     {
       condition: archiver,

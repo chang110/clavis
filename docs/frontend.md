@@ -15,7 +15,7 @@ web/
 │   │   │   └── example/article.ts
 │   │   ├── router/              # access.ts（import.meta.glob 收录视图）、guard.ts、routes/
 │   │   ├── views/
-│   │   │   ├── _core/           # 登录、关于、个人中心、错误页等内置页
+│   │   │   ├── _core/           # 登录、错误页等内置页
 │   │   │   ├── dashboard/index.vue
 │   │   │   ├── system/{user,role,menu,api,dict}/index.vue
 │   │   │   └── example/article/index.vue
@@ -23,6 +23,7 @@ web/
 │   │   └── ...
 │   ├── .env.development         # VITE_GLOB_API_URL=/api/v1、VITE_NITRO_MOCK=false、VITE_PORT=5777
 │   ├── .env.production          # VITE_GLOB_API_URL=/api/v1
+│   ├── .env                     # 仅 VITE_APP_TITLE / VITE_APP_NAMESPACE，不含运行时配置注入或安全密钥
 │   ├── public/                  # clavis-logo.svg、clavis-avatar.svg 等静态资源
 │   ├── vite.config.ts           # 开发代理 /api -> http://127.0.0.1:8000
 │   └── package.json
@@ -79,7 +80,9 @@ web/
 | 字典管理 | `system:dict:create`、`system:dict:update`、`system:dict:delete`（类型与数据共用） |
 | 文章管理 | `example:article:list`（表格区域）、`example:article:create`、`example:article:update`、`example:article:delete` |
 
-- 角色菜单分配保存时合并选中的半选父节点（`getCheckedKeys()` + `getHalfCheckedKeys()`）；后端 `GET /system/roles/{id}/menus` 返回 `{ menuIds: number[] }`、`GET /system/roles/{id}/apis` 返回 `{ apiIds: number[] }`
+- 角色菜单分配回显只勾选叶子节点（过滤有 children 的父节点），避免父节点被直接勾选时级联勾选全部后代而误授予写按钮权限；保存时仍合并选中的半选父节点（`getCheckedKeys()` + `getHalfCheckedKeys()`）；后端 `GET /system/roles/{id}/menus` 返回 `{ menuIds: number[] }`、`GET /system/roles/{id}/apis` 返回 `{ apiIds: number[] }`
+- 安全基线：生产构建不包含第三方统计脚本，不生成/注入 window 运行时配置（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），应用配置只来自 Vite env；Pinia 持久化直接使用 `localStorage`（不依赖 SecureLS）；已删除上游 demo 路由、About/Profile 页面与 demos 语言包，当前未提供个人中心入口
+- 认证 API 的 `loginApi`、`refreshTokenApi` 与 `logoutApi` 均设置 `withCredentials: true`，跨域部署时能携带 `clavis_refresh_token` Cookie
 - 新增页面步骤见 [扩展指南](./extension.md#新增前端页面)
 
 ## API 层函数清单
@@ -117,4 +120,4 @@ npx -y pnpm@10.33.4 build:ele                   # 构建 web-ele
 - **接口 401 循环**：确认 `server/.env` 或进程环境已设置 `jwt.secret`，且后端监听地址与 `vite.config.ts` 的代理目标 `http://127.0.0.1:8000` 一致
 - **跨域被拒**：默认只允许 `http://localhost:5777,http://127.0.0.1:5777`；使用其他端口时在 `cors.allowOrigins` 添加显式来源（不要用 `*`，`*` 不发送 credentials，refresh Cookie 无法携带）
 - **菜单/页面 403**：新接口需先同步 `cl_api` 并在角色管理中分配 API；菜单节点需在角色中分配菜单权限
-- **菜单标题显示英文**：当前 `cl_menu` 无独立标题字段，`/menu/all` 的 `meta.title` 使用菜单 `name`（种子中为英文路由标识）；如需中文标题需扩展菜单模型/接口
+- **菜单标题显示英文**：当前 `cl_menu` 无独立标题字段，`/menu/all` 的 `meta.title` 使用菜单 `name`（种子中为英文路由标识），设计说明已将其记为已知限制；如需中文标题需扩展菜单模型/接口

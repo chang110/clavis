@@ -100,6 +100,7 @@
   - 分配菜单对话框（`system:role:assign`）：加载 `getMenuListApi({})` 全树，`el-tree` `show-checkbox` `node-key="id"` `default-expand-all`，初始 `getRoleMenusApi` 返回 `{ menuIds: number[] }`，取 `menuIds` 调 `setCheckedKeys`；保存时合并 `getCheckedKeys()` + `getHalfCheckedKeys()` 调 `updateRoleMenusApi`，成功后关闭并提示。
   - 分配接口对话框（`system:role:assign`）：循环分页加载全部接口（`pageSize:100` 直到 `total`），`el-table` 带选择列与 `row-key="id"`；初始 `getRoleApisApi` 返回 `{ apiIds: number[] }`，取 `apiIds` 在 `nextTick` 后逐行 `toggleRowSelection`；保存取 `@selection-change` 的 ids 调 `updateRoleApisApi`；表格展示 name/method/path/group。
   - 实现调整（Task 8 冒烟修复）：后端 `GET /system/roles/{id}/menus` 与 `/apis` 返回包装对象 `{menuIds}` / `{apiIds}`，前端 `api/system/role.ts` 定义 `RoleApi.MenuBinding` / `RoleApi.ApiBinding` 并按包装解包（初版误按数组处理导致分配对话框异常）；修复后分配菜单/接口持久化冒烟通过。
+  - 评审修复（整分支评审）：回显只把叶子节点传给 `setCheckedKeys`（内部仍过滤父节点 id），保存时合并 `getCheckedKeys()` 与 `getHalfCheckedKeys()`；避免 Element Plus 对非叶父节点级联勾选全部后代而误授予写权限。浏览器回归确认 `user` 角色仅含 `ExampleArticleList` 时，只读叶子与祖先半选保持、`ExampleArticleCreate/Update/Delete` 不被勾选且保存后重新打开仍不授予。
 **Steps:**
 1. 页面骨架类型检查失败→实现 CRUD 与两个分配对话框。
 2. `check:type`、`build:ele` 通过。
@@ -144,6 +145,7 @@
 - Modify `docs/configuration.md`（前端 `VITE_GLOB_API_URL=/api/v1` 与 dev 代理说明）、`docs/architecture.md`/`docs/roadmap.md`（阶段 4 状态与前端架构）、`README.md`/`README.en.md`（web 已落地、快速开始、功能特性）、`docs/superpowers/specs/2027-01-01-clavis-design.md`（同步 Node/pnpm 版本口径与已落地说明）、`docs/superpowers/plans/2027-01-02-04-web-integration.md`（如实现调整需回写）、`CHANGELOG.md`（`Unreleased` 记录前端集成、测试/文档/CI 变更）。
 - 冒烟：在临时 SQLite 数据库（`server/tmp/` 下，`GF_DATABASE_DEFAULT_LINK` 指向临时文件）初始化并启动后端（默认 `:8000`；若被占用用 `GF_SERVER_ADDRESS=127.0.0.1:18000` 并临时覆盖 Vite 代理目标，冒烟后删除临时配置），启动前端 `pnpm dev:ele`（`:5777`）；用 `webapp-testing` / Playwright（浏览器可用时）执行：登录 admin/123456 → 首页 5 项统计非 0 → 用户列表/新增/编辑/重置密码/启停用/删除 → 角色新增/分配菜单/分配接口/删除 → 菜单新增目录/菜单/按钮与删除 → 接口列表/同步 → 字典类型与数据增改删 → 文章新增/编辑/删除；检查无控制台错误与 500；若浏览器不可用，明确记录原因并至少用 `curl` 验证前端页面可达、后端模拟请求完整通过，且不得宣称已完成 UI 冒烟。截图/日志放 `server/tmp/web-smoke/` 并清理临时库。
 - 实际执行结果（阶段 4）：Playwright Chromium（`/root/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome`）配合临时后端 `127.0.0.1:18000` 与全新 SQLite 库，六组冒烟脚本（user/role/menu/api/dict/article）全部通过，`ERRORS []`、无 500；首次打开页面的 Vite 504 Outdated Optimize Dep 为依赖预构建瞬时问题，刷新后消失；截图与日志在 `server/tmp/web-smoke/`，结束后删除临时库、临时 Vite 配置与进程。
+- 评审修复回归（阶段 4）：整分支评审后修复安全基线与交互缺陷并重跑验证：生产构建重新构建 `@vben/vite-config`（避免旧 dist 残留）后 `dist/` 不含 `_app.config.js`、`hm.baidu.com`、`_VBEN_ADMIN_PRO_APP_CONF_`、`secure-ls` 等残留；浏览器回归确认登录后无个人中心入口、`user` 角色菜单分配只读回显不授予写按钮；跨域登录/刷新/登出 `withCredentials` 回归通过。
 **Steps:**
 1. 先跑完整基线检查（typecheck/build/docs-check/license-check）记录通过；再补文档/CI/Makefile/notices/changelog。
 2. 执行端到端冒烟并修复发现的问题（若需改代码，回到对应 Task 修复测试/类型检查并按需追加提交）。

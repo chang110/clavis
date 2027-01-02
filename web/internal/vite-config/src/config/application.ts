@@ -31,7 +31,6 @@ function defineApplicationConfig(userConfigPromise?: DefineApplicationOptions) {
       compressTypes: ['brotli', 'gzip'],
       devtools: true,
       env,
-      extraAppConfig: true,
       html: true,
       i18n: true,
       importmapOptions: defaultImportmapOptions,
@@ -43,9 +42,6 @@ function defineApplicationConfig(userConfigPromise?: DefineApplicationOptions) {
       nitroMock: !isBuild,
       nitroMockOptions: {},
       print: !isBuild,
-      printInfoMap: {
-        'Vben Admin Docs': 'https://doc.vben.pro',
-      },
       pwa: true,
       pwaOptions: getDefaultPwaOptions(appTitle),
       vxeTableLazyImport: true,
