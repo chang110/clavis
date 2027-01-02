@@ -30,6 +30,7 @@
 - `apps/web-ele/src/views/`：登录页、首页、用户、角色、菜单、接口、字典、文章页面（管理页与首页实现见上）
 - 安全清理：移除生产 HTML 第三方统计脚本、运行时配置注入（extraAppConfig / `_app.config.js`）与 `SecureLS`（Pinia 持久化改用 `localStorage`）；登录页与布局删除上游模板/演示通知/品牌链接/个人中心入口；`pnpm-workspace.yaml` 与 lockfile 清理已删除应用和依赖残留
 - 国际化：新增 `apps/web-ele/src/locales/langs/{zh-CN,en-US}/{menu,page}.json`，页面/布局/表头/按钮/弹窗/校验/提示使用 `$t(...)`；`api/core/menu.ts` 的 `MENU_TITLE_KEYS` 本地化内置菜单标题（自定义菜单显示原名）；修正 `packages/@core/preferences/src/preferences.ts` 初始化合并顺序（显式 overrides > 本地缓存 > 默认值）使语言/主题等偏好在刷新与直达 URL 后保留
+- 偏好设置：回移上游修复 `packages/effects/layouts/src/widgets/preferences/preferences-button.vue`（v5.7.0 自定义插槽按钮未绑定点击，导致顶栏齿轮按钮无反应），打开 Vben 偏好设置抽屉并补充 `aria-label`
 - 同步更新根文档、`CHANGELOG.md`、`docs/frontend.md` 与 CI
 
 ## 同步上游

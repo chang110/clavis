@@ -77,6 +77,7 @@ web/
 
 - 登出失败处理：`logout()` 仅在 `logoutApi` 成功后清空本地 stores 并跳转登录页；失败时提示「退出登录失败，请检查网络后重试」并保留本地状态与 refresh Cookie，避免假登出
 - 请求失败提示直接使用后端 `message`；列表页使用 Vben `Page` + `useVbenVxeGrid`，表单使用 `useVbenDrawer` + `useVbenForm` 抽屉，表格单元格与基础控件使用 Element Plus，组件按需手动导入（element-plus 样式由 `unplugin-element-plus` 注入）
+- 顶栏「偏好设置」齿轮按钮打开 Vben 偏好设置抽屉（外观/布局/快捷键/通用）：主题与内置主题、圆角、字体大小、布局与侧边栏/顶栏/导航/面包屑、标签栏风格（谷歌/卡片/朴素/轻快）、小部件开关、语言/时区、动态标题、水印、页面切换动画、复制偏好设置、清空缓存 & 退出登录；所有偏好实时预览并持久化到本地存储（v5.7.0 上游自定义插槽按钮未绑定点击，已回移上游修复）
 - 按钮权限：`v-access:code="'system:user:create'"`（权限码必须在后端菜单/按钮节点 seed 中定义并在 `docs/permissions.md` 登记）。实际使用的权限码：
 
 | 页面 | 按钮权限码 |
