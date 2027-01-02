@@ -66,6 +66,14 @@ func (c *routerTestAPI) Login(_ context.Context, _ *loginReq) (*protectedRes, er
 	return &protectedRes{OK: true}, nil
 }
 
+type loginGetReq struct {
+	g.Meta `path:"/auth/login" method:"get"`
+}
+
+func (c *routerTestAPI) LoginGet(_ context.Context, _ *loginGetReq) (*protectedRes, error) {
+	return &protectedRes{OK: true}, nil
+}
+
 type panicReq struct {
 	g.Meta `path:"/probe/panic" method:"get"`
 }
@@ -255,6 +263,17 @@ func TestRegisterRoutes(t *testing.T) {
 		}
 		res := decodeRouterResponse(t, body)
 		if res.Code != 0 {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+	})
+
+	t.Run("public route allowlist matches method", func(t *testing.T) {
+		status, _, body := doRouterRequest(t, http.MethodGet, base+"/api/v1/auth/login", "", nil)
+		if status != http.StatusUnauthorized {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeRouterResponse(t, body)
+		if res.Code != 40100 {
 			t.Fatalf("unexpected response: %+v", res)
 		}
 	})

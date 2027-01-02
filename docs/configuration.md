@@ -19,7 +19,7 @@
 | `jwt.cookieName` | `clavis_refresh_token` | refresh token 的 Cookie 名 |
 | `jwt.cookieSecure` | `false` | 生产 HTTPS 环境应设为 `true` |
 | `redis.address` | 空 | 配置后 JWT 黑名单改用 Redis，否则用本地 gcache |
-| `cors.allowOrigins` | `*` | 允许的跨域来源，逗号分隔；`*` 表示回显任意 Origin 并允许 credentials |
+| `cors.allowOrigins` | `http://localhost:5777,http://127.0.0.1:5777` | 允许的跨域来源，逗号分隔；显式列出的来源回显 Origin 并允许 credentials（refresh token Cookie）；`*` 仅允许无 credentials 的跨域请求 |
 | `app.syncApiOnStart` | `true` | 启动时自动同步路由到 `cl_api`（幂等，只增不删；阶段 3 接入） |
 
 ## 环境变量与 `.env`
@@ -35,8 +35,9 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 | `GF_DATABASE_DEFAULT_DEBUG` | `database.default.debug` | `false` |
 | `GF_JWT_SECRET` | `jwt.secret` | 随机长串 |
 | `GF_REDIS_ADDRESS` | `redis.address` | `127.0.0.1:6379` |
+| `GF_CORS_ALLOWORIGINS` | `cors.allowOrigins` | `https://app.example` |
 
-完整环境变量见 `server/.env.example`（后端部署）。
+环境变量示例见 `server/.env.example`；未列出的配置项同样可按上述 `GF_` 规则覆盖。
 
 ## 前端环境变量
 

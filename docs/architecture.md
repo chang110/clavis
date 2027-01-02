@@ -32,10 +32,10 @@ flowchart LR
 
 CORS → RequestLog → Response 通过 `s.Use` 全局挂载，覆盖所有请求（包括未匹配路由、方法不允许与 panic）；Auth → Permission 只挂在 `/api/v1` 路由分组上，仅参与已匹配路由。
 
-1. `middleware.CORS(allowOrigins)`：跨域（配置项 `cors.allowOrigins`，逗号分隔；`*` 回显任意 Origin 并允许 credentials，OPTIONS 预检直接返回 204）
+1. `middleware.CORS(allowOrigins)`：跨域（配置项 `cors.allowOrigins`，逗号分隔；显式列出的来源回显 Origin、设置 `Vary: Origin` 并允许 credentials；`*` 仅设置 `Access-Control-Allow-Origin: *` 且不发送 credentials；OPTIONS 预检直接返回 204）
 2. `middleware.RequestLog()`：透传/生成 `X-Request-Id`，记录 method/path/最终状态码/耗时；位于 `Response` 外层以记录最终状态码
-3. `middleware.Response()`：统一响应 `{code, message, data}` 与错误码 → HTTP 状态映射；错误优先于已写缓冲（panic recover 文本会被丢弃）；框架错误统一归一化（ValidationFailed/InvalidParameter→40000、CodeNotFound→40400、CodeInternalError/数据库/未知框架码→50000；Clavis 4xxxx 与业务 1xxxx 保留）；5xx 对外仅返回通用文案，完整错误写日志；未匹配路由（含方法不允许）的框架 404 经 `normalizeStatus` 输出统一 JSON；handler 已自行写出响应（如 `/api/v1/auth/refresh` 纯字符串、`/api.json`、`/swagger`）时跳过包装
-4. `middleware.Auth(tokens)`：解析 `Authorization: Bearer`，校验签名/过期/类型/黑名单，设置当前用户到 ctx；免登录白名单 `/api/v1/auth/login`、`/api/v1/auth/refresh`（完整路由模板）
+3. `middleware.Response()`：统一响应 `{code, message, data}` 与错误码 → HTTP 状态映射；错误响应 `data` 恒为 `null`；错误与框架层/handler 写入的非 200 状态优先于已写缓冲（panic recover 文本与自写 5xx 文本会被丢弃并脱敏）；框架错误统一归一化（ValidationFailed/InvalidParameter→40000、CodeNotFound→40400、CodeInternalError/数据库/未知框架码→50000；Clavis 4xxxx 与业务 1xxxx 保留）；5xx 对外仅返回通用文案，完整错误写日志；未匹配路由（含方法不允许）的框架 404 经 `normalizeStatus` 输出统一 JSON；仅当 handler 已自行写出 200 响应（如 `/api/v1/auth/refresh` 纯字符串、`/api.json`、`/swagger`）时跳过包装
+4. `middleware.Auth(tokens)`：解析 `Authorization: Bearer`，校验签名/过期/类型/黑名单，设置当前用户到 ctx；免登录白名单 `POST /api/v1/auth/login`、`POST /api/v1/auth/refresh`（按 HTTP 方法 + 完整路由模板匹配）
 5. `middleware.Permission()`：按 `(method, 路由模板)` 查 `cl_api` 与角色绑定；`super_admin` 直接放行；未登记接口只要求登录；失败返回 40300
 
 路由模板通过 `currentRoute(r)` 从 `r.GetServeHandler().Handler.Router.Uri` 获取（如 `/api/v1/system/users/{id}`，未命中路由时为空），与 `cl_api.path` 存储形式一致。未匹配路由不会执行 Auth/Permission，直接由全局 CORS/RequestLog/Response 返回统一 404 JSON。

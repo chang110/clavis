@@ -20,7 +20,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 1. 修改 `jwt.secret`（环境变量 `GF_JWT_SECRET`），设置 `jwt.cookieSecure: true`
 2. `database.default.debug` 置 `false`；`logger.level` 按需调整
 3. 关闭或限制 `/swagger`、`/api.json` 访问
-4. `cors.allowOrigins` 收窄为实际前端域名
+4. `cors.allowOrigins` 显式列出实际前端域名（跨域携带 refresh token Cookie 必须使用显式来源，不能用 `*`）
 5. Nginx 将 `/api` 反代到后端 `:8000`，其余路径回退到前端 `index.html`
 6. 首次部署执行 `db:init`（幂等），并修改默认管理员密码
 7. 保留 `web/LICENSE` 等许可证文件随产物分发

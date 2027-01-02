@@ -45,11 +45,30 @@ func TestRedisBlacklist(t *testing.T) {
 	if fake.setCalls != 1 || fake.setKey != blacklistKeyPrefix+"token-1" || fake.setValue != "1" || fake.setTTL != 90 {
 		t.Fatalf("unexpected SetEX call: calls=%d key=%q value=%v ttl=%d", fake.setCalls, fake.setKey, fake.setValue, fake.setTTL)
 	}
+	shortTTLs := []struct {
+		name string
+		ttl  time.Duration
+		want int64
+	}{
+		{name: "sub-second rounds up", ttl: 500 * time.Millisecond, want: 1},
+		{name: "exact second", ttl: time.Second, want: 1},
+		{name: "fractional second rounds up", ttl: 1500 * time.Millisecond, want: 2},
+	}
+	for _, tc := range shortTTLs {
+		before := fake.setCalls
+		if err := b.Set(ctx, "token-short", tc.ttl); err != nil {
+			t.Fatalf("Set with %s ttl: %v", tc.name, err)
+		}
+		if fake.setCalls != before+1 || fake.setTTL != tc.want {
+			t.Fatalf("Set with %s ttl: calls=%d ttl=%d, want ttl=%d", tc.name, fake.setCalls-before, fake.setTTL, tc.want)
+		}
+	}
+	before := fake.setCalls
 	if err := b.Set(ctx, "token-2", 0); err != nil {
 		t.Fatalf("Set with zero ttl: %v", err)
 	}
-	if fake.setCalls != 1 {
-		t.Fatalf("Set with zero ttl called Redis: calls=%d", fake.setCalls)
+	if fake.setCalls != before {
+		t.Fatalf("Set with zero ttl called Redis: calls=%d", fake.setCalls-before)
 	}
 
 	fake.existsN = 1

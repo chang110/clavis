@@ -22,6 +22,6 @@ jwt:
 redis:
   address: ""                             # 可选；配置后 JWT 黑名单改用 Redis，否则使用本地 gcache
 cors:
-  allowOrigins: "*"                       # 允许的来源，逗号分隔；* 表示允许任意 Origin（回显 Origin 并允许携带 Cookie）
+  allowOrigins: "http://localhost:5777,http://127.0.0.1:5777" # 允许的来源，逗号分隔；显式列出的来源允许 credentials（Cookie）；* 表示任意来源但不允许 credentials
 app:
   syncApiOnStart: true                    # 启动时自动补齐 cl_api 缺失路由（阶段 3 接入）

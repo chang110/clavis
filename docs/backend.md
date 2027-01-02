@@ -34,12 +34,12 @@ gf gen ctrl              # api -> internal/controller 骨架
 
 - `hack/config.yaml` 中配置了 `gf` CLI 使用的数据库连接（本地 SQLite，仅开发期使用，不写真实密钥）
 - 生成 dao 前先执行 `go run main.go db:init`，确保本地表已创建
-- 生成文件保留 `Code generated ... DO NOT EDIT` 标记，**禁止手改**
+- 生成文件由生成器维护，**禁止手改**（`gf gen dao` 的内层 `dao/internal`、`model/entity`、`model/do` 含 `DO NOT EDIT` 头，外层 `dao` 包装文件可能不含该标记）
 
 ## 约定
 
 - 配置由 `internal/config.Load(ctx)` 一次性读取并注入，业务代码不直接散落 `g.Cfg().MustGet`；环境变量覆盖由 `ApplyEnvOverrides` 在启动与 `db:init` 时显式应用
-- 中间件链固定顺序：`CORS → RequestLog → Response → Auth → Permission`，均为工厂函数返回 `ghttp.HandlerFunc`，只在 `internal/cmd/router.go` 的分组中注册
+- 中间件链固定顺序：`CORS → RequestLog → Response → Auth → Permission`，均为工厂函数返回 `ghttp.HandlerFunc`；`CORS/RequestLog/Response` 在 `internal/cmd/router.go` 用 `s.Use` 全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），`Auth/Permission` 通过 `/api/v1` 分组 `group.Middleware` 挂载
 - 错误返回使用 `internal/consts/code.go` 中定义的错误码（`gcode.New`），由 `middleware.Response` 统一包装
 - 入参校验用 GoFrame `v:` 标签，校验失败由中间件转为 `40000` + 中文 message
 - 业务错误（用户名已存在、不能删除内置角色等）使用 `1xxxx` 段错误码，HTTP 200

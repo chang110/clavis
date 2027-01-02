@@ -41,6 +41,14 @@ func (c *authAPI) Login(_ context.Context, _ *publicLoginReq) (*meRes, error) {
 	return &meRes{Username: "public"}, nil
 }
 
+type publicLoginGetReq struct {
+	g.Meta `path:"/auth/login" method:"get"`
+}
+
+func (c *authAPI) LoginGet(_ context.Context, _ *publicLoginGetReq) (*meRes, error) {
+	return &meRes{Username: "public-get"}, nil
+}
+
 func TestAuthMiddleware(t *testing.T) {
 	tokens, err := jwt.New("test-secret", time.Minute, time.Hour, jwt.NewMemoryBlacklist())
 	if err != nil {
@@ -97,6 +105,17 @@ func TestAuthMiddleware(t *testing.T) {
 		}
 		res := decodeResponse(t, body)
 		if res.Code != 0 {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+	})
+
+	t.Run("public route allowlist matches method", func(t *testing.T) {
+		status, body := doRequest(t, http.MethodGet, base+"/api/v1/auth/login", "", nil)
+		if status != http.StatusUnauthorized {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeResponse(t, body)
+		if res.Code != 40100 {
 			t.Fatalf("unexpected response: %+v", res)
 		}
 	})

@@ -72,8 +72,15 @@ func (b *redisBlacklist) Set(ctx context.Context, jti string, ttl time.Duration)
 	if ttl <= 0 {
 		return nil
 	}
-	// 注：ttl 为剩余有效期；若当前 GoFrame 版本 SetEX 的参数类型不同，按 go doc 调整本行即可。
-	return b.client.SetEX(ctx, blacklistKeyPrefix+jti, "1", int64(ttl.Seconds()))
+	// TTL 按秒向上取整且至少 1 秒，避免不足 1 秒的剩余有效期被截断为 0 导致 SETEX 失败。
+	seconds := int64(ttl / time.Second)
+	if ttl%time.Second != 0 {
+		seconds++
+	}
+	if seconds < 1 {
+		seconds = 1
+	}
+	return b.client.SetEX(ctx, blacklistKeyPrefix+jti, "1", seconds)
 }
 
 func (b *redisBlacklist) Has(ctx context.Context, jti string) (bool, error) {

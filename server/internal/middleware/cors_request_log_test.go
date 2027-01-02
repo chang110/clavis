@@ -51,6 +51,31 @@ func TestCORSAndRequestLog(t *testing.T) {
 		if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "" {
 			t.Fatalf("Access-Control-Allow-Origin = %q, want empty", got)
 		}
+		if got := resp.Header.Get("Access-Control-Allow-Credentials"); got != "" {
+			t.Fatalf("Access-Control-Allow-Credentials = %q, want empty", got)
+		}
+	})
+
+	t.Run("wildcard origin does not allow credentials", func(t *testing.T) {
+		wildcardBase := startServer(t, func(s *ghttp.Server) {
+			s.Use(CORS("*"))
+			s.BindHandler("/ping", func(r *ghttp.Request) {
+				r.Response.Write("pong")
+			})
+		})
+		req, _ := http.NewRequest(http.MethodGet, wildcardBase+"/ping", nil)
+		req.Header.Set("Origin", "https://app.example")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "*" {
+			t.Fatalf("Access-Control-Allow-Origin = %q, want *", got)
+		}
+		if got := resp.Header.Get("Access-Control-Allow-Credentials"); got != "" {
+			t.Fatalf("Access-Control-Allow-Credentials = %q, want empty", got)
+		}
 	})
 
 	t.Run("request id passthrough", func(t *testing.T) {

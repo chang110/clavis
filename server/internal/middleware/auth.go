@@ -5,6 +5,7 @@
 package middleware
 
 import (
+	"net/http"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -15,11 +16,17 @@ import (
 	"github.com/chang110/clavis/internal/pkg/jwt"
 )
 
-// publicRoutes 是免登录路由（按完整路由模板匹配，与 /api/v1 分组前缀一致）。
+// publicRoute 是免登录路由的匹配键：HTTP 方法 + 完整路由模板（含 /api/v1 前缀）。
+type publicRoute struct {
+	method string
+	path   string
+}
+
+// publicRoutes 是免登录路由（按 HTTP 方法 + 完整路由模板匹配，与 /api/v1 分组前缀一致）。
 // 新增公开接口时只改这里，并同步 docs/architecture.md 的鉴权链路说明。
-var publicRoutes = map[string]struct{}{
-	"/api/v1/auth/login":   {},
-	"/api/v1/auth/refresh": {},
+var publicRoutes = map[publicRoute]struct{}{
+	{method: http.MethodPost, path: "/api/v1/auth/login"}:   {},
+	{method: http.MethodPost, path: "/api/v1/auth/refresh"}: {},
 }
 
 // currentRoute 返回当前请求命中处理器注册的路由模板（如 /api/v1/system/users/{id}）；
@@ -36,7 +43,7 @@ func currentRoute(r *ghttp.Request) string {
 // 免登录路由见 publicRoutes；未认证统一返回 40100（HTTP 401），由 Response 中间件包装。
 func Auth(tokens *jwt.Manager) ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
-		if _, ok := publicRoutes[currentRoute(r)]; ok {
+		if _, ok := publicRoutes[publicRoute{method: r.Method, path: currentRoute(r)}]; ok {
 			r.Middleware.Next()
 			return
 		}

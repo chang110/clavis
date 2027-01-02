@@ -20,7 +20,7 @@ jwt:
 redis:
   address: ""
 cors:
-  allowOrigins: "*"
+  allowOrigins: "http://localhost:5777,http://127.0.0.1:5777"
 app:
   syncApiOnStart: true
 `
@@ -44,7 +44,7 @@ func TestLoad(t *testing.T) {
 	if cfg.JWT.Secret != "test-secret" || cfg.JWT.CookieName != "clavis_refresh_token" {
 		t.Fatalf("unexpected jwt config: %+v", cfg.JWT)
 	}
-	if cfg.CORS.AllowOrigins != "*" || !cfg.App.SyncApiOnStart {
+	if cfg.CORS.AllowOrigins != "http://localhost:5777,http://127.0.0.1:5777" || !cfg.App.SyncApiOnStart {
 		t.Fatalf("unexpected cors/app config: %+v %+v", cfg.CORS, cfg.App)
 	}
 	access, err := cfg.JWT.AccessExpireDuration()
@@ -62,11 +62,12 @@ func TestLoadAppliesEnvOverrides(t *testing.T) {
 	t.Setenv("GF_JWT_SECRET", "env-secret")
 	t.Setenv("GF_REDIS_ADDRESS", "127.0.0.1:6379")
 	t.Setenv("GF_APP_SYNCAPIONSTART", "false")
+	t.Setenv("GF_CORS_ALLOWORIGINS", "https://env.example")
 	cfg, err := Load(context.Background())
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.JWT.Secret != "env-secret" || cfg.Redis.Address != "127.0.0.1:6379" || cfg.App.SyncApiOnStart {
+	if cfg.JWT.Secret != "env-secret" || cfg.Redis.Address != "127.0.0.1:6379" || cfg.App.SyncApiOnStart || cfg.CORS.AllowOrigins != "https://env.example" {
 		t.Fatalf("env overrides not applied: %+v", cfg)
 	}
 }

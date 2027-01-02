@@ -2,7 +2,7 @@
 //
 // 约定（详见 docs/architecture.md）：
 //   - CORS → RequestLog → Response 全局挂载，Auth → Permission 仅在 /api/v1 已匹配路由上挂载；顺序固定。
-//   - Response 统一包装 {code, message, data} 并按 consts.HTTPStatus 设置 HTTP 状态；错误优先于已写缓冲（如 panic recover 文本）。
+//   - Response 统一包装 {code, message, data} 并按 consts.HTTPStatus 设置 HTTP 状态；错误响应 data 恒为 null，错误与非 200 状态优先于已写缓冲（如 panic recover 文本、handler 自写 5xx）。
 //   - 5xx 对外只返回通用中文文案，完整错误写日志；业务 1xxxx 与 Clavis 4xxxx 保留对外消息（404/500 除外）。
 //   - Auth 的免登录白名单只在 auth.go 维护；接口权限判定在 permission.go，super_admin 直接放行。
 package middleware
@@ -31,22 +31,27 @@ func Response() ghttp.HandlerFunc {
 			msg  = "ok"
 		)
 		if err != nil {
-			// 错误优先：panic recover 或 handler 已写入的临时文本都要丢弃，不能跳过统一包装。
+			// 错误优先：panic recover 或 handler 已写入的临时文本都要丢弃，不能跳过统一包装；
+			// 失败响应不携带 handler 的部分返回值，避免敏感数据泄露。
 			code, msg = normalizeError(err)
 			logRequestError(r, err, code)
 			r.Response.ClearBuffer()
 			r.Response.Status = consts.HTTPStatus(code.Code())
-			r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg, Data: res})
+			r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg})
 			return
 		}
-		// handler 已自行写出响应（如 /auth/refresh 返回纯字符串、/api.json）时不再包装。
+		if status := r.Response.Status; status != 0 && status != http.StatusOK {
+			// 框架层或 handler 自己写入的非 200 状态（未匹配路由、方法不允许、5xx 等）
+			// 必须先于「原始响应跳过包装」处理，防止已写缓冲把 5xx 原样透出。
+			code, msg = normalizeStatus(status)
+			r.Response.ClearBuffer()
+			r.Response.Status = consts.HTTPStatus(code.Code())
+			r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg})
+			return
+		}
+		// handler 已自行写出 200 响应（如 /auth/refresh 返回纯字符串、/api.json、/swagger）时不再包装。
 		if r.Response.BufferLength() > 0 {
 			return
-		}
-
-		if status := r.Response.Status; status != 0 && status != http.StatusOK {
-			// 路由未匹配/方法不允许等框架层非 200 状态，转换为统一错误码。
-			code, msg = normalizeStatus(status)
 		}
 
 		r.Response.ClearBuffer()

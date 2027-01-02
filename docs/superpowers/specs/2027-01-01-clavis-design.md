@@ -134,7 +134,7 @@ clavis/
 - 入口：`main.go` → `internal/cmd`（`gcmd`），两个子命令：
   - 默认 `main`：启动 HTTP 服务；启动时按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7）
   - `db:init`：按当前数据库驱动的配置执行 `manifest/sql/<driver>.sql` 建表，再依次执行 `internal/bootstrap/seed` 中的模块种子（幂等，可重复执行）；失败时报错并非零退出（MySQL DDL 自动提交，无法整体回滚，修复后可幂等重跑）
-- 中间件链顺序：`CORS → RequestLog → Response → Auth → Permission`（`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；中间件均为工厂函数返回 `ghttp.HandlerFunc`）
+- 中间件链顺序：`CORS → RequestLog → Response → Auth → Permission`（`CORS/RequestLog/Response` 通过 `s.Use` 全局挂载，覆盖未匹配路由、方法不允许与 panic；`Auth/Permission` 只挂 `/api/v1` 路由分组；`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；中间件均为工厂函数返回 `ghttp.HandlerFunc`）
 - 配置 `manifest/config/config.yaml`：
 
 ```yaml
@@ -158,7 +158,7 @@ jwt:
 redis:            # 可选；未配置 value 时使用本地 gcache
   address: ""
 cors:
-  allowOrigins: "*"
+  allowOrigins: "http://localhost:5777,http://127.0.0.1:5777"
 app:
   syncApiOnStart: true   # 启动时自动补齐 cl_api 中缺失的路由记录（幂等、只增不删）
 ```
@@ -167,6 +167,7 @@ app:
 - 生产用 MySQL 8：驱动包 `github.com/gogf/gf/contrib/drivers/mysql/v2`
 - 数据库访问全部通过 GoFrame ORM（`g.DB()`/`dao`），不写方言 SQL（两份 `manifest/sql` 仅用于初始化）
 - 环境变量覆盖：`GF_` 前缀对应配置路径（点号转下划线并大写，如 `GF_DATABASE_DEFAULT_LINK`）；由于 GoFrame 默认只在配置缺省时回退环境变量，启动与 `db:init` 时由 `internal/config.ApplyEnvOverrides` 显式加载 `server/.env`（不覆盖已有进程环境变量）并把 `GF_*` 写入配置，详见 `docs/configuration.md` 与 `server/.env.example`
+- 跨域：`cors.allowOrigins` 逗号分隔；显式列出的来源回显 `Origin`、设置 `Vary: Origin` 并发送 `Access-Control-Allow-Credentials: true`（refresh token Cookie 必需）；`*` 仅设置 `Access-Control-Allow-Origin: *`，不发送 credentials，需要跨域 Cookie 时必须显式列出来源
 
 **Go 版本**：GoFrame v2.10.x 要求 Go ≥ 1.25，`server/go.mod` 声明 `go 1.25.0`；本地 go 1.23 通过 `GOTOOLCHAIN=auto` 自动下载工具链，CI 固定 Go 1.25。
 
@@ -190,7 +191,8 @@ app:
 | `50000` | 服务内部错误 | 500 |
 | `1xxxx` | 业务错误（如用户名已存在、不能删除内置角色） | 200 |
 
-- `Response` 中间件统一包装 handler 的返回值与错误，按错误码映射 HTTP 状态码（Vben 的 token 刷新依赖 HTTP 401）
+- `Response` 中间件统一包装 handler 的返回值与错误，按错误码映射 HTTP 状态码（Vben 的 token 刷新依赖 HTTP 401）；错误响应 `data` 恒为 `null`，不携带 handler 的部分返回值；5xx 对外只返回通用中文文案，完整错误写服务端日志
+- 框架层或 handler 写入的非 200 状态（未匹配路由、方法不允许、5xx 等）先于「原始响应跳过包装」归一化为统一错误码与 JSON；只有 handler 已写出的 200 原始响应才跳过包装
 - 校验错误由 GoFrame `v:` 标签产生，中间件统一转换为 `40000` + 中文 message
 - 未捕获 panic 由 GoFrame recover 中间件兜底，返回 `50000`
 - **例外**：`POST /auth/refresh` 不经过响应包装，直接返回新的 accessToken 字符串（Vben `baseRequestClient` 的 `resp.data` 用法约定）
@@ -210,7 +212,7 @@ app:
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
 - 内置角色 `super_admin`：绕过所有权限判定，不可删除、不可修改 code、不可移除内置管理员账号的绑定
 - 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
-- 公开接口（无需登录）：`/auth/login`、`/auth/refresh`、`/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
+- 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`（`Auth` 按 HTTP 方法 + 完整路由模板匹配），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
 - 前端按钮级控制：`v-access:code="'system:user:create'"`
 - 权限码命名：`system:user:list|create|update|delete|reset-password`、`system:role:list|create|update|delete|assign`、`system:menu:list|create|update|delete`、`system:api:list|create|update|delete|sync`、`system:dict:list|create|update|delete`、`example:article:list|create|update|delete`
@@ -615,11 +617,14 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
 
 ```go
 func registerRoutes(s *ghttp.Server, cfg *config.Config, tokens *jwt.Manager) {
+    // 全局中间件：覆盖未匹配路由、方法不允许与 panic，保证统一 JSON 响应与 CORS/Request-Id。
+    s.Use(
+        middleware.CORS(cfg.CORS.AllowOrigins),
+        middleware.RequestLog(),
+        middleware.Response(),
+    )
     s.Group("/api/v1", func(group *ghttp.RouterGroup) {
         group.Middleware(
-            middleware.CORS(cfg.CORS.AllowOrigins),
-            middleware.RequestLog(),
-            middleware.Response(),
             middleware.Auth(tokens),
             middleware.Permission(),
         )
@@ -633,7 +638,7 @@ func registerRoutes(s *ghttp.Server, cfg *config.Config, tokens *jwt.Manager) {
 }
 ```
 
-- 免登录白名单（`/auth/login`、`/auth/refresh`）维护在 `internal/middleware/auth.go`
+- 免登录白名单（`POST /auth/login`、`POST /auth/refresh`，按 HTTP 方法 + 完整路由模板匹配）维护在 `internal/middleware/auth.go`
 - 权限中间件按**路由模板**匹配（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`），与 `cl_api.path` 中存储的模板一致
 
 ### 11.4 新增前端页面的流程
@@ -735,12 +740,12 @@ func registerRoutes(s *ghttp.Server, cfg *config.Config, tokens *jwt.Manager) {
 | `server/api/<module>/v1/*.go` | `g.Meta` 的 path 不写 `/api/v1` 前缀；入参必须带 `v:` 校验；返回结构对齐统一响应；权限码与菜单节点对应关系 |
 | `server/internal/controller/<module>/*.go` | 只做参数转发，不写业务；业务在 `internal/logic/<module>`；骨架由 `gf gen ctrl` 维护 |
 | `server/internal/logic/<module>/*.go` | 业务实现所在；新增/修改方法后执行 `gf gen service` 更新接口；返回错误用 `consts/code.go` 中的错误码 |
-| `server/internal/middleware/*.go` | 用途、挂载位置（在 router.go 的分组）；免登录白名单维护规则 |
+| `server/internal/middleware/*.go` | 用途、挂载位置（router.go 的全局 `s.Use` 或 `/api/v1` 分组）；免登录白名单维护规则 |
 | `server/internal/consts/code.go` | 错误码分段规则与 HTTP 状态映射；新增错误码同步 `docs/architecture.md` |
 | `server/manifest/config/config.yaml` | 每个配置项行内注释；改后同步 `docs/configuration.md` 与 `server/.env.example` |
 | `server/manifest/sql/{mysql,sqlite}.sql` | 只放 DDL；两份必须同步修改；语句幂等；种子在 `internal/bootstrap/seed`（不要在此写 INSERT 种子） |
 | `server/hack/config.yaml` | 仅开发期 `gf gen` 配置；连接信息示例，不写真实密钥 |
-| `server/internal/dao`、`model/entity`、`model/do`、`service/*.go` | 生成文件：保留 `Code generated ... DO NOT EDIT` 标记与说明「改表/改 logic 后重新生成，不手改」 |
+| `server/internal/dao`、`model/entity`、`model/do`、`service/*.go` | 生成文件：由生成器维护，说明「改表/改 logic 后重新生成，不手改」（`dao` 外层包装文件可能不含 `DO NOT EDIT` 头） |
 | `web/apps/web-ele/src/preferences.ts` | `accessMode: 'backend'`、`enableRefreshToken: true`、`defaultHomePath` 不得回退；覆盖项必须注明用途 |
 | `web/apps/web-ele/src/router/access.ts` | 后端菜单驱动；禁止在此写死业务路由；新增页面只需放 views 并配菜单 |
 | `web/apps/web-ele/src/api/request.ts` | 响应体 `{code, message, data}`、成功码 0、401 触发刷新、错误提示取 `message` 的约定；改动会同时影响后端与拦截器 |

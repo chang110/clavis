@@ -102,6 +102,14 @@ func (c *responseAPI) UnknownCode(_ context.Context, _ *unknownCodeReq) (*okRes,
 	return nil, gerror.NewCode(gcode.New(999, "unknown-secret", nil), "unknown-secret")
 }
 
+type partialErrorReq struct {
+	g.Meta `path:"/partial-error" method:"get"`
+}
+
+func (c *responseAPI) PartialError(_ context.Context, _ *partialErrorReq) (*okRes, error) {
+	return &okRes{Name: "partial-secret"}, gerror.NewCode(gcode.CodeInternalError, "secret internal detail")
+}
+
 func TestResponseMiddleware(t *testing.T) {
 	base := startServer(t, func(s *ghttp.Server) {
 		s.Use(Response())
@@ -111,6 +119,10 @@ func TestResponseMiddleware(t *testing.T) {
 		s.BindHandler("/raw-error-with-buffer", func(r *ghttp.Request) {
 			r.Response.Write("partial-secret")
 			r.SetError(gerror.NewCode(gcode.CodeInternalError, "secret internal detail"))
+		})
+		s.BindHandler("/raw-500", func(r *ghttp.Request) {
+			r.Response.Status = http.StatusInternalServerError
+			r.Response.Write("raw-secret")
 		})
 	})
 
@@ -242,6 +254,39 @@ func TestResponseMiddleware(t *testing.T) {
 			if strings.Contains(string(body), s) {
 				t.Fatalf("panic response leaked %q: %s", s, body)
 			}
+		}
+	})
+
+	t.Run("partial handler result is not included in error response", func(t *testing.T) {
+		status, body := doRequest(t, http.MethodGet, base+"/api/v1/partial-error", "", nil)
+		if status != http.StatusInternalServerError {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeResponse(t, body)
+		if res.Code != 50000 || res.Message != consts.CodeInternalError.Message() {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+		if string(res.Data) != "null" {
+			t.Fatalf("error response data = %s, want null", res.Data)
+		}
+		for _, s := range []string{"partial-secret", "secret internal detail"} {
+			if strings.Contains(string(body), s) {
+				t.Fatalf("error response leaked %q: %s", s, body)
+			}
+		}
+	})
+
+	t.Run("buffered non-200 response is normalized", func(t *testing.T) {
+		status, body := doRequest(t, http.MethodGet, base+"/raw-500", "", nil)
+		if status != http.StatusInternalServerError {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeResponse(t, body)
+		if res.Code != 50000 || res.Message != consts.CodeInternalError.Message() {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+		if strings.Contains(string(body), "raw-secret") {
+			t.Fatalf("buffered non-200 body leaked: %s", body)
 		}
 	})
 
