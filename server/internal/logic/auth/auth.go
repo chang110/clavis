@@ -33,7 +33,7 @@ import (
 
 const (
 	refreshCookiePath = "/api/v1/auth"
-	homePath          = "/dashboard/index"
+	defaultHomePath   = "/dashboard/index"
 )
 
 type sAuth struct {
@@ -265,6 +265,10 @@ func (s *sAuth) UserInfo(ctx context.Context, req *v1.UserInfoReq) (res *v1.User
 	if roles == nil {
 		roles = []string{}
 	}
+	homePath, err := s.homePathFor(ctx, roles)
+	if err != nil {
+		return nil, err
+	}
 	return &model.UserInfo{
 		UserId:   record["id"].Int64(),
 		Username: record["username"].String(),
@@ -286,6 +290,28 @@ func (s *sAuth) MenuAll(ctx context.Context, req *v1.MenuAllReq) (res *v1.MenuAl
 	if err != nil {
 		return nil, err
 	}
+	tree, err := s.accessibleMenuTree(ctx, roles)
+	if err != nil {
+		return nil, err
+	}
+	out := v1.MenuAllRes(tree)
+	return &out, nil
+}
+
+// homePathFor 返回用户首个可访问页面路径，供登录后跳转；没有可见页面时回退默认首页。
+func (s *sAuth) homePathFor(ctx context.Context, roles []string) (string, error) {
+	tree, err := s.accessibleMenuTree(ctx, roles)
+	if err != nil {
+		return "", err
+	}
+	if path := firstMenuPath(tree, ""); path != "" {
+		return path, nil
+	}
+	return defaultHomePath, nil
+}
+
+// accessibleMenuTree 根据启用角色构造当前用户可见的非按钮菜单树。
+func (s *sAuth) accessibleMenuTree(ctx context.Context, roles []string) ([]*model.RouterRecord, error) {
 	allMenus, err := s.allNonButtonMenus(ctx)
 	if err != nil {
 		return nil, err
@@ -357,8 +383,43 @@ func (s *sAuth) MenuAll(ctx context.Context, req *v1.MenuAllReq) (res *v1.MenuAl
 		return nodes
 	}
 	tree := build(0)
-	out := v1.MenuAllRes(tree)
-	return &out, nil
+	return tree, nil
+}
+
+// firstMenuPath 深度优先查找首个可见且可渲染的页面完整路径。
+func firstMenuPath(records []*model.RouterRecord, parentPath string) string {
+	for _, rec := range records {
+		if rec == nil {
+			continue
+		}
+		fullPath := joinMenuPath(parentPath, rec.Path)
+		if rec.Meta != nil && rec.Meta.HideInMenu {
+			continue
+		}
+		if len(rec.Children) > 0 {
+			if path := firstMenuPath(rec.Children, fullPath); path != "" {
+				return path
+			}
+		}
+		if rec.Component != "" && fullPath != "" {
+			return fullPath
+		}
+	}
+	return ""
+}
+
+// joinMenuPath 拼接父子菜单路径，子路径为绝对路径时直接覆盖父路径。
+func joinMenuPath(parentPath, childPath string) string {
+	if childPath == "" {
+		return parentPath
+	}
+	if strings.HasPrefix(childPath, "/") {
+		return childPath
+	}
+	if parentPath == "" {
+		return "/" + childPath
+	}
+	return strings.TrimRight(parentPath, "/") + "/" + childPath
 }
 
 func (s *sAuth) userRoles(ctx context.Context, uid int64) ([]string, error) {

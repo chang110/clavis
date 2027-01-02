@@ -122,6 +122,19 @@ func TestAcceptanceReadonlyRole(t *testing.T) {
 	userAccess, _ := mustLogin(t, base, username, "Accept@123456")
 	userHeader := authHeader(userAccess)
 
+	// 只读角色没有 Dashboard 菜单，首页路径应指向首个可访问菜单，而不是固定的 /dashboard/index。
+	status, _, res = doSystemRequest(t, http.MethodGet, base+"/api/v1/user/info", nil, userHeader)
+	if status != http.StatusOK || res.Code != 0 {
+		t.Fatalf("readonly user/info: status=%d res=%+v data=%s", status, res, res.Data)
+	}
+	var readonlyInfo model.UserInfo
+	if err := json.Unmarshal(res.Data, &readonlyInfo); err != nil {
+		t.Fatalf("decode readonly user/info: %v data=%s", err, res.Data)
+	}
+	if readonlyInfo.HomePath != "/system/user" {
+		t.Fatalf("readonly homePath = %q, want /system/user", readonlyInfo.HomePath)
+	}
+
 	// 权限码只包含用户列表查看权限。
 	status, _, res = doSystemRequest(t, http.MethodGet, base+"/api/v1/auth/codes", nil, userHeader)
 	if status != http.StatusOK || res.Code != 0 {
