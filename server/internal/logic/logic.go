@@ -6,5 +6,6 @@ package logic
 
 import (
 	_ "github.com/chang110/clavis/internal/logic/auth"
+	_ "github.com/chang110/clavis/internal/logic/role"
 	_ "github.com/chang110/clavis/internal/logic/user"
 )

@@ -11,6 +11,15 @@ import (
 )
 
 type ISystemV1 interface {
+	RoleList(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleListRes, err error)
+	RoleGet(ctx context.Context, req *v1.RoleGetReq) (res *v1.RoleGetRes, err error)
+	RoleCreate(ctx context.Context, req *v1.RoleCreateReq) (res *v1.RoleCreateRes, err error)
+	RoleUpdate(ctx context.Context, req *v1.RoleUpdateReq) (res *v1.RoleUpdateRes, err error)
+	RoleDelete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.RoleDeleteRes, err error)
+	RoleMenus(ctx context.Context, req *v1.RoleMenusReq) (res *v1.RoleMenusRes, err error)
+	RoleUpdateMenus(ctx context.Context, req *v1.RoleUpdateMenusReq) (res *v1.RoleUpdateMenusRes, err error)
+	RoleApis(ctx context.Context, req *v1.RoleApisReq) (res *v1.RoleApisRes, err error)
+	RoleUpdateApis(ctx context.Context, req *v1.RoleUpdateApisReq) (res *v1.RoleUpdateApisRes, err error)
 	UserList(ctx context.Context, req *v1.UserListReq) (res *v1.UserListRes, err error)
 	UserGet(ctx context.Context, req *v1.UserGetReq) (res *v1.UserGetRes, err error)
 	UserCreate(ctx context.Context, req *v1.UserCreateReq) (res *v1.UserCreateRes, err error)
