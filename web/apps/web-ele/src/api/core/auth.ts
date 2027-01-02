@@ -1,9 +1,11 @@
 /* 约定
  * 职责：认证接口封装：登录、刷新令牌、登出、权限码。
  * 该改哪里：按需求修改本文件；跨模块约定见 docs/frontend.md。
- * 禁止事项：避免引入其他开源管理框架命名；生成/上游文件保持最小改动。
+ * 禁止事项：避免引入其他开源管理框架命名；上游文件保持最小改动。
  * 相关文档：docs/frontend.md、docs/extension.md、AGENTS.md
  */
+import { useAccessStore } from '@vben/stores';
+
 import { baseRequestClient, requestClient } from '#/api/request';
 
 export namespace AuthApi {
@@ -41,10 +43,17 @@ export async function refreshTokenApi() {
 }
 
 /**
- * 退出登录
+ * 退出登录（附带 access token，确保后端同时吊销 access 与 refresh）
  */
 export async function logoutApi() {
-  return baseRequestClient.post('/auth/logout', {
+  const accessStore = useAccessStore();
+  const token = accessStore.accessToken;
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = 'Bearer ' + token;
+  }
+  return baseRequestClient.post('/auth/logout', undefined, {
+    headers,
     withCredentials: true,
   });
 }
