@@ -25,7 +25,7 @@ pnpm dev:ele             # :5777，代理 /api -> http://127.0.0.1:8000
 ```
 
 - 默认 SQLite 数据文件为 `server/clavis.db`（已被 `.gitignore` 忽略）
-- 可在 `server/` 下执行 `cp .env.example .env`，通过 `GF_` 环境变量覆盖配置（`server/.env` 已被忽略，禁止提交真实密钥）；例如 `GF_SERVER_ADDRESS=127.0.0.1:18000 go run main.go`
+- 可在 `server/` 下执行 `cp .env.example .env`，通过 `GF_` 环境变量覆盖配置（`server/.env` 已被忽略，禁止提交真实密钥）；启动前必须在 `.env` 或进程环境变量设置至少 32 字节随机 `jwt.secret`（如 `GF_JWT_SECRET=$(openssl rand -hex 32)`），空值、占位值或过短会拒绝启动；例如 `GF_SERVER_ADDRESS=127.0.0.1:18000 go run main.go`
 - `go run main.go db:init` 可重复执行（DDL 与种子均幂等）
 
 默认账号：`admin / 123456`。

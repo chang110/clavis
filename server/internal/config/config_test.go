@@ -12,7 +12,7 @@ import (
 
 const testConfig = `
 jwt:
-  secret: "test-secret"
+  secret: "0123456789abcdef0123456789abcdef"
   accessExpire: "30m"
   refreshExpire: "168h"
   cookieName: "clavis_refresh_token"
@@ -41,7 +41,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.JWT.Secret != "test-secret" || cfg.JWT.CookieName != "clavis_refresh_token" {
+	if cfg.JWT.Secret != "0123456789abcdef0123456789abcdef" || cfg.JWT.CookieName != "clavis_refresh_token" {
 		t.Fatalf("unexpected jwt config: %+v", cfg.JWT)
 	}
 	if cfg.CORS.AllowOrigins != "http://localhost:5777,http://127.0.0.1:5777" || !cfg.App.SyncApiOnStart {
@@ -59,7 +59,7 @@ func TestLoad(t *testing.T) {
 
 func TestLoadAppliesEnvOverrides(t *testing.T) {
 	setConfigContent(t, testConfig)
-	t.Setenv("GF_JWT_SECRET", "env-secret")
+	t.Setenv("GF_JWT_SECRET", "fedcba9876543210fedcba9876543210")
 	t.Setenv("GF_REDIS_ADDRESS", "127.0.0.1:6379")
 	t.Setenv("GF_APP_SYNCAPIONSTART", "false")
 	t.Setenv("GF_CORS_ALLOWORIGINS", "https://env.example")
@@ -67,7 +67,7 @@ func TestLoadAppliesEnvOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.JWT.Secret != "env-secret" || cfg.Redis.Address != "127.0.0.1:6379" || cfg.App.SyncApiOnStart || cfg.CORS.AllowOrigins != "https://env.example" {
+	if cfg.JWT.Secret != "fedcba9876543210fedcba9876543210" || cfg.Redis.Address != "127.0.0.1:6379" || cfg.App.SyncApiOnStart || cfg.CORS.AllowOrigins != "https://env.example" {
 		t.Fatalf("env overrides not applied: %+v", cfg)
 	}
 }
@@ -80,8 +80,22 @@ func TestLoadRejectsInvalidDuration(t *testing.T) {
 }
 
 func TestLoadRejectsEmptySecret(t *testing.T) {
-	setConfigContent(t, strings.Replace(testConfig, `"test-secret"`, `""`, 1))
+	setConfigContent(t, strings.Replace(testConfig, `"0123456789abcdef0123456789abcdef"`, `""`, 1))
 	if _, err := Load(context.Background()); err == nil {
 		t.Fatal("Load() want error for empty secret, got nil")
+	}
+}
+
+func TestLoadRejectsPlaceholderSecret(t *testing.T) {
+	setConfigContent(t, strings.Replace(testConfig, `"0123456789abcdef0123456789abcdef"`, `"change-me-in-production"`, 1))
+	if _, err := Load(context.Background()); err == nil || !strings.Contains(err.Error(), "jwt.secret") {
+		t.Fatalf("Load() error = %v, want jwt.secret placeholder rejection", err)
+	}
+}
+
+func TestLoadRejectsShortSecret(t *testing.T) {
+	setConfigContent(t, strings.Replace(testConfig, `"0123456789abcdef0123456789abcdef"`, `"short-secret"`, 1))
+	if _, err := Load(context.Background()); err == nil || !strings.Contains(err.Error(), "jwt.secret") {
+		t.Fatalf("Load() error = %v, want jwt.secret minimum length rejection", err)
 	}
 }

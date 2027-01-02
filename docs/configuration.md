@@ -13,7 +13,7 @@
 | `logger.stdout` | `true` | 是否输出到标准输出 |
 | `database.default.link` | `sqlite::@file(./clavis.db)` | 数据库连接串；MySQL 示例 `mysql:user:pass@tcp(127.0.0.1:3306)/clavis?loc=Local&parseTime=true` |
 | `database.default.debug` | `true` | 是否打印 SQL 调试日志（生产建议 `false`） |
-| `jwt.secret` | `change-me-in-production` | JWT 签名密钥（生产必须修改） |
+| `jwt.secret` | 空（必填） | JWT 签名密钥；至少 32 字节随机值，拒绝空值、`change-me-in-production` 等公开占位值与过短密钥（可用 `openssl rand -hex 32` 生成） |
 | `jwt.accessExpire` | `30m` | access token 有效期（Go duration 字符串，如 `30m`、`168h`） |
 | `jwt.refreshExpire` | `168h` | refresh token 有效期（默认 7 天，Go duration 字符串） |
 | `jwt.cookieName` | `clavis_refresh_token` | refresh token 的 Cookie 名 |
@@ -21,6 +21,8 @@
 | `redis.address` | 空 | 配置后 JWT 黑名单改用 Redis，否则用本地 gcache |
 | `cors.allowOrigins` | `http://localhost:5777,http://127.0.0.1:5777` | 允许的跨域来源，逗号分隔；显式列出的来源回显 Origin 并允许 credentials（refresh token Cookie）；`*` 仅允许无 credentials 的跨域请求 |
 | `app.syncApiOnStart` | `true` | 启动时自动同步路由到 `cl_api`（幂等，只增不删；阶段 3 接入） |
+
+> 启动 HTTP 服务前必须设置 `jwt.secret`（`config.yaml` 或 `GF_JWT_SECRET`），否则 `config.Load` 报错退出；`db:init` 不校验该密钥。
 
 ## 环境变量与 `.env`
 

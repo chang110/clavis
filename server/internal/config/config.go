@@ -8,6 +8,7 @@ package config
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -46,6 +47,13 @@ type Redis struct {
 	Address string
 }
 
+const (
+	// minJWTSecretBytes 是 HS256 签名密钥的最小长度（256 位）。
+	minJWTSecretBytes = 32
+	// placeholderJWTSecret 是历史文档/示例中出现过的公开占位密钥，必须拒绝启动。
+	placeholderJWTSecret = "change-me-in-production"
+)
+
 // Load 从 GoFrame 配置（manifest/config/config.yaml + 环境变量覆盖）读取并校验配置。
 func Load(ctx context.Context) (*Config, error) {
 	if err := ApplyEnvOverrides(ctx); err != nil {
@@ -69,8 +77,8 @@ func Load(ctx context.Context) (*Config, error) {
 			Address: g.Cfg().MustGet(ctx, "redis.address").String(),
 		},
 	}
-	if cfg.JWT.Secret == "" {
-		return nil, gerror.New("配置 jwt.secret 不能为空")
+	if err := validateJWTSecret(cfg.JWT.Secret); err != nil {
+		return nil, err
 	}
 	if cfg.JWT.CookieName == "" {
 		return nil, gerror.New("配置 jwt.cookieName 不能为空")
@@ -82,6 +90,21 @@ func Load(ctx context.Context) (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// validateJWTSecret 拒绝空值、公开占位值与长度不足的 JWT 密钥，避免以弱密钥启动。
+func validateJWTSecret(secret string) error {
+	trimmed := strings.TrimSpace(secret)
+	if trimmed == "" {
+		return gerror.New("配置 jwt.secret 不能为空（至少 32 字节随机密钥，可用 GF_JWT_SECRET 注入）")
+	}
+	if trimmed == placeholderJWTSecret {
+		return gerror.New("配置 jwt.secret 不能使用公开占位值，请通过 GF_JWT_SECRET 提供至少 32 字节随机密钥")
+	}
+	if len(trimmed) < minJWTSecretBytes {
+		return gerror.Newf("配置 jwt.secret 长度不足：至少 %d 字节（可用 openssl rand -hex 32 生成）", minJWTSecretBytes)
+	}
+	return nil
 }
 
 // AccessExpireDuration 解析 access token 有效期。

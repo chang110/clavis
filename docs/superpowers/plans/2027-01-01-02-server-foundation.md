@@ -88,7 +88,7 @@ Expected: 生成 `server/go.mod`，`go` 行为 `go 1.25.0`，`require` 含 `gith
 # 约定（详见 docs/configuration.md）：
 # - 本文件是后端配置的唯一来源；每个配置项必须有行内注释，改后同步 docs/configuration.md 与 server/.env.example。
 # - 环境变量可用 GF_ 前缀覆盖（如 GF_SERVER_ADDRESS、GF_DATABASE_DEFAULT_LINK、GF_JWT_SECRET）。
-# - 默认使用 SQLite（执行目录下的 clavis.db）；生产改用 MySQL，并修改 jwt.secret、关闭 database.debug。
+# - 默认使用 SQLite（执行目录下的 clavis.db）；jwt.secret 必须提供至少 32 字节随机密钥（可经 GF_JWT_SECRET 注入），为空/占位值会拒绝启动；生产改用 MySQL 并关闭 database.debug。
 server:
   address: ":8000"                        # HTTP 监听地址
   openapiPath: "/api.json"                # OpenAPI JSON 路径
@@ -101,7 +101,7 @@ database:
     link: "sqlite::@file(./clavis.db)"     # 默认 SQLite；MySQL 示例：mysql:user:pass@tcp(127.0.0.1:3306)/clavis?loc=Local&parseTime=true
     debug: true                           # 是否打印 SQL 调试日志（生产置 false）
 jwt:
-  secret: "change-me-in-production"       # JWT 签名密钥（生产必须修改）
+  secret: ""                              # 必填：至少 32 字节随机密钥（如 openssl rand -hex 32 生成后经 GF_JWT_SECRET 注入）；为空或占位值拒绝启动
   accessExpire: "30m"                     # access token 有效期（time.ParseDuration 格式）
   refreshExpire: "168h"                   # refresh token 有效期（7 天）
   cookieName: "clavis_refresh_token"      # refresh token 的 HttpOnly Cookie 名
@@ -109,7 +109,7 @@ jwt:
 redis:
   address: ""                             # 可选；配置后 JWT 黑名单改用 Redis，否则使用本地 gcache
 cors:
-  allowOrigins: "*"                       # 允许的来源，逗号分隔；* 表示允许任意 Origin（回显 Origin 并允许携带 Cookie）
+  allowOrigins: "http://localhost:5777,http://127.0.0.1:5777" # 允许的来源，逗号分隔；显式来源允许 credentials；* 表示任意来源但不允许 credentials
 app:
   syncApiOnStart: true                    # 启动时自动补齐 cl_api 缺失路由（阶段 3 接入）
 ```
@@ -131,16 +131,19 @@ gfcli:
 
 ```dotenv
 # 约定（详见 docs/configuration.md）：
-# - 复制为 server/.env 后由 GoFrame 加载；.env 已被 .gitignore 忽略，禁止提交真实密钥。
-# - GoFrame 环境变量覆盖使用 GF_ 前缀，对应 manifest/config/config.yaml 的配置路径。
+# - 复制为 server/.env 后由 internal/config 的 ApplyEnvOverrides 显式加载；.env 已被 .gitignore 忽略，禁止提交真实密钥。
+# - 环境变量覆盖由 ApplyEnvOverrides 显式应用，使用 GF_ 前缀，对应 manifest/config/config.yaml 的配置路径。
 GF_SERVER_ADDRESS=:8000
 # SQLite（默认）：
 GF_DATABASE_DEFAULT_LINK=sqlite::@file(./clavis.db)
 # MySQL 示例：
 # GF_DATABASE_DEFAULT_LINK=mysql:root:root@tcp(127.0.0.1:3306)/clavis?loc=Local&parseTime=true
 GF_DATABASE_DEFAULT_DEBUG=false
-GF_JWT_SECRET=change-me-in-production
+# JWT 签名密钥（必填，至少 32 字节；生成：openssl rand -hex 32）
+GF_JWT_SECRET=
 GF_REDIS_ADDRESS=
+# 跨域来源（显式列出的来源允许携带 Cookie；* 不发送 credentials）：
+GF_CORS_ALLOWORIGINS=http://localhost:5777,http://127.0.0.1:5777
 ```
 
 - [ ] **Step 5: 创建 `server/internal/config/config.go`**
@@ -156,6 +159,7 @@ package config
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -194,6 +198,13 @@ type Redis struct {
 	Address string
 }
 
+const (
+	// minJWTSecretBytes 是 HS256 签名密钥的最小长度（256 位）。
+	minJWTSecretBytes = 32
+	// placeholderJWTSecret 是历史文档/示例中出现过的公开占位密钥，必须拒绝启动。
+	placeholderJWTSecret = "change-me-in-production"
+)
+
 // Load 从 GoFrame 配置（manifest/config/config.yaml + 环境变量覆盖）读取并校验配置。
 func Load(ctx context.Context) (*Config, error) {
 	cfg := &Config{
@@ -214,8 +225,8 @@ func Load(ctx context.Context) (*Config, error) {
 			Address: g.Cfg().MustGet(ctx, "redis.address").String(),
 		},
 	}
-	if cfg.JWT.Secret == "" {
-		return nil, gerror.New("配置 jwt.secret 不能为空")
+	if err := validateJWTSecret(cfg.JWT.Secret); err != nil {
+		return nil, err
 	}
 	if cfg.JWT.CookieName == "" {
 		return nil, gerror.New("配置 jwt.cookieName 不能为空")
@@ -227,6 +238,21 @@ func Load(ctx context.Context) (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// validateJWTSecret 拒绝空值、公开占位值与长度不足的 JWT 密钥，避免以弱密钥启动。
+func validateJWTSecret(secret string) error {
+	trimmed := strings.TrimSpace(secret)
+	if trimmed == "" {
+		return gerror.New("配置 jwt.secret 不能为空（至少 32 字节随机密钥，可用 GF_JWT_SECRET 注入）")
+	}
+	if trimmed == placeholderJWTSecret {
+		return gerror.New("配置 jwt.secret 不能使用公开占位值，请通过 GF_JWT_SECRET 提供至少 32 字节随机密钥")
+	}
+	if len(trimmed) < minJWTSecretBytes {
+		return gerror.Newf("配置 jwt.secret 长度不足：至少 %d 字节（可用 openssl rand -hex 32 生成）", minJWTSecretBytes)
+	}
+	return nil
 }
 
 // AccessExpireDuration 解析 access token 有效期。
@@ -265,7 +291,7 @@ import (
 
 const testConfig = `
 jwt:
-  secret: "test-secret"
+  secret: "0123456789abcdef0123456789abcdef"
   accessExpire: "30m"
   refreshExpire: "168h"
   cookieName: "clavis_refresh_token"
@@ -273,7 +299,7 @@ jwt:
 redis:
   address: ""
 cors:
-  allowOrigins: "*"
+  allowOrigins: "http://localhost:5777,http://127.0.0.1:5777"
 app:
   syncApiOnStart: true
 `
@@ -294,10 +320,10 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.JWT.Secret != "test-secret" || cfg.JWT.CookieName != "clavis_refresh_token" {
+	if cfg.JWT.Secret != "0123456789abcdef0123456789abcdef" || cfg.JWT.CookieName != "clavis_refresh_token" {
 		t.Fatalf("unexpected jwt config: %+v", cfg.JWT)
 	}
-	if cfg.CORS.AllowOrigins != "*" || !cfg.App.SyncApiOnStart {
+	if cfg.CORS.AllowOrigins != "http://localhost:5777,http://127.0.0.1:5777" || !cfg.App.SyncApiOnStart {
 		t.Fatalf("unexpected cors/app config: %+v %+v", cfg.CORS, cfg.App)
 	}
 	access, err := cfg.JWT.AccessExpireDuration()
@@ -318,9 +344,23 @@ func TestLoadRejectsInvalidDuration(t *testing.T) {
 }
 
 func TestLoadRejectsEmptySecret(t *testing.T) {
-	setConfigContent(t, strings.Replace(testConfig, `"test-secret"`, `""`, 1))
+	setConfigContent(t, strings.Replace(testConfig, `"0123456789abcdef0123456789abcdef"`, `""`, 1))
 	if _, err := Load(context.Background()); err == nil {
 		t.Fatal("Load() want error for empty secret, got nil")
+	}
+}
+
+func TestLoadRejectsPlaceholderSecret(t *testing.T) {
+	setConfigContent(t, strings.Replace(testConfig, `"0123456789abcdef0123456789abcdef"`, `"change-me-in-production"`, 1))
+	if _, err := Load(context.Background()); err == nil || !strings.Contains(err.Error(), "jwt.secret") {
+		t.Fatalf("Load() error = %v, want jwt.secret placeholder rejection", err)
+	}
+}
+
+func TestLoadRejectsShortSecret(t *testing.T) {
+	setConfigContent(t, strings.Replace(testConfig, `"0123456789abcdef0123456789abcdef"`, `"short-secret"`, 1))
+	if _, err := Load(context.Background()); err == nil || !strings.Contains(err.Error(), "jwt.secret") {
+		t.Fatalf("Load() error = %v, want jwt.secret minimum length rejection", err)
 	}
 }
 ```
@@ -461,8 +501,9 @@ type Response struct {
 // Package middleware 提供 Clavis 后端的 HTTP 中间件。
 //
 // 约定（详见 docs/architecture.md）：
-//   - 中间件在 internal/cmd/router.go 的分组中按 CORS → RequestLog → Response → Auth → Permission 顺序挂载。
-//   - Response 统一包装 {code, message, data} 并按 consts.HTTPStatus 设置 HTTP 状态；handler 已写响应（如 /auth/refresh）时跳过包装。
+//   - CORS → RequestLog → Response 全局挂载，Auth → Permission 仅在 /api/v1 已匹配路由上挂载；顺序固定。
+//   - Response 统一包装 {code, message, data} 并按 consts.HTTPStatus 设置 HTTP 状态；错误响应 data 恒为 null，错误与非 200 状态优先于已写缓冲（如 panic recover 文本、handler 自写 5xx）。
+//   - 5xx 对外只返回通用中文文案，完整错误写日志；业务 1xxxx 与 Clavis 4xxxx 保留对外消息（404/500 除外）。
 //   - Auth 的免登录白名单只在 auth.go 维护；接口权限判定在 permission.go，super_admin 直接放行。
 package middleware
 
@@ -483,11 +524,6 @@ func Response() ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
 		r.Middleware.Next()
 
-		// handler 已自行写出响应（如 /auth/refresh 返回纯字符串）时不再包装。
-		if r.Response.BufferLength() > 0 {
-			return
-		}
-
 		var (
 			err  = r.GetError()
 			res  = r.GetHandlerResponse()
@@ -495,41 +531,96 @@ func Response() ghttp.HandlerFunc {
 			msg  = "ok"
 		)
 		if err != nil {
-			code = gerror.Code(err)
-			if code == gcode.CodeNil {
-				code = consts.CodeInternalError
-			}
-			if code == gcode.CodeValidationFailed {
-				code = consts.CodeInvalidParam
-			}
-			msg = err.Error()
-			if consts.HTTPStatus(code.Code()) >= http.StatusInternalServerError {
-				g.Log().Errorf(r.Context(), "request failed: %+v", err)
-			} else {
-				g.Log().Warningf(r.Context(), "request failed: %s", err.Error())
-			}
-		} else if status := r.Response.Status; status != 0 && status != http.StatusOK {
-			// 路由未匹配/方法不允许等框架层非 200 状态，转换为统一错误码。
-			switch status {
-			case http.StatusUnauthorized:
-				code = consts.CodeUnauthorized
-			case http.StatusForbidden:
-				code = consts.CodeForbidden
-			case http.StatusNotFound:
-				code = consts.CodeNotFound
-			default:
-				code = consts.CodeInvalidParam
-			}
-			msg = code.Message()
-			if msg == "" {
-				msg = http.StatusText(status)
-			}
+			// 错误优先：panic recover 或 handler 已写入的临时文本都要丢弃，不能跳过统一包装；
+			// 失败响应不携带 handler 的部分返回值，避免敏感数据泄露。
+			code, msg = normalizeError(err)
+			logRequestError(r, err, code)
+			r.Response.ClearBuffer()
+			r.Response.Status = consts.HTTPStatus(code.Code())
+			r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg})
+			return
+		}
+		if status := r.Response.Status; status != 0 && status != http.StatusOK {
+			// 框架层或 handler 自己写入的非 200 状态（未匹配路由、方法不允许、5xx 等）
+			// 必须先于「原始响应跳过包装」处理，防止已写缓冲把 5xx 原样透出。
+			code, msg = normalizeStatus(status)
+			r.Response.ClearBuffer()
+			r.Response.Status = consts.HTTPStatus(code.Code())
+			r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg})
+			return
+		}
+		// handler 已自行写出 200 响应（如 /auth/refresh 返回纯字符串、/api.json、/swagger）时不再包装。
+		if r.Response.BufferLength() > 0 {
+			return
 		}
 
 		r.Response.ClearBuffer()
 		r.Response.Status = consts.HTTPStatus(code.Code())
 		r.Response.WriteJson(model.Response{Code: code.Code(), Message: msg, Data: res})
 	}
+}
+
+// normalizeError 把 GoFrame/业务错误归一化为 Clavis 错误码与对外消息。
+func normalizeError(err error) (gcode.Code, string) {
+	code := gerror.Code(err)
+	if code == nil {
+		return consts.CodeInternalError, consts.CodeInternalError.Message()
+	}
+	switch code.Code() {
+	case consts.CodeInvalidParam.Code():
+		return consts.CodeInvalidParam, errorMessage(err, consts.CodeInvalidParam)
+	case consts.CodeUnauthorized.Code():
+		return consts.CodeUnauthorized, errorMessage(err, consts.CodeUnauthorized)
+	case consts.CodeForbidden.Code():
+		return consts.CodeForbidden, errorMessage(err, consts.CodeForbidden)
+	case consts.CodeNotFound.Code():
+		return consts.CodeNotFound, consts.CodeNotFound.Message()
+	case consts.CodeInternalError.Code():
+		return consts.CodeInternalError, consts.CodeInternalError.Message()
+	}
+	if code.Code() >= 10000 && code.Code() < 20000 {
+		return code, errorMessage(err, code)
+	}
+	switch code {
+	case gcode.CodeValidationFailed, gcode.CodeInvalidParameter:
+		return consts.CodeInvalidParam, errorMessage(err, consts.CodeInvalidParam)
+	case gcode.CodeNotFound:
+		return consts.CodeNotFound, consts.CodeNotFound.Message()
+	default:
+		// 其余框架码（内部错误、数据库错误、未知码等）统一按 50000 处理，避免暴露内部细节。
+		return consts.CodeInternalError, consts.CodeInternalError.Message()
+	}
+}
+
+func errorMessage(err error, code gcode.Code) string {
+	if msg := err.Error(); msg != "" {
+		return msg
+	}
+	return code.Message()
+}
+
+func normalizeStatus(status int) (gcode.Code, string) {
+	switch status {
+	case http.StatusUnauthorized:
+		return consts.CodeUnauthorized, consts.CodeUnauthorized.Message()
+	case http.StatusForbidden:
+		return consts.CodeForbidden, consts.CodeForbidden.Message()
+	case http.StatusNotFound:
+		return consts.CodeNotFound, consts.CodeNotFound.Message()
+	default:
+		if status >= http.StatusInternalServerError {
+			return consts.CodeInternalError, consts.CodeInternalError.Message()
+		}
+		return consts.CodeInvalidParam, consts.CodeInvalidParam.Message()
+	}
+}
+
+func logRequestError(r *ghttp.Request, err error, code gcode.Code) {
+	if consts.HTTPStatus(code.Code()) >= http.StatusInternalServerError {
+		g.Log().Errorf(r.Context(), "request failed: %+v", err)
+		return
+	}
+	g.Log().Warningf(r.Context(), "request failed: %s", err.Error())
 }
 ```
 
@@ -1841,6 +1932,7 @@ func UserFromCtx(ctx context.Context) *ContextUser {
 package middleware
 
 import (
+	"net/http"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -1851,22 +1943,36 @@ import (
 	"github.com/chang110/clavis/internal/pkg/jwt"
 )
 
-// publicRoutes 是免登录路由（按完整路由模板匹配，与 /api/v1 分组前缀一致）。
+// publicRoute 是免登录路由的匹配键：HTTP 方法 + 完整路由模板（含 /api/v1 前缀）。
+type publicRoute struct {
+	method string
+	path   string
+}
+
+// publicRoutes 是免登录路由（按 HTTP 方法 + 完整路由模板匹配，与 /api/v1 分组前缀一致）。
 // 新增公开接口时只改这里，并同步 docs/architecture.md 的鉴权链路说明。
-var publicRoutes = map[string]struct{}{
-	"/api/v1/auth/login":   {},
-	"/api/v1/auth/refresh": {},
+var publicRoutes = map[publicRoute]struct{}{
+	{method: http.MethodPost, path: "/api/v1/auth/login"}:   {},
+	{method: http.MethodPost, path: "/api/v1/auth/refresh"}: {},
+}
+
+// currentRoute 返回当前请求命中处理器注册的路由模板（如 /api/v1/system/users/{id}）；
+// 未命中路由（如 404）时返回空字符串。
+func currentRoute(r *ghttp.Request) string {
+	serve := r.GetServeHandler()
+	if serve == nil || serve.Handler == nil || serve.Handler.Router == nil {
+		return ""
+	}
+	return serve.Handler.Router.Uri
 }
 
 // Auth 返回认证中间件：解析 Authorization: Bearer <access token>，校验后把当前用户写入 ctx。
 // 免登录路由见 publicRoutes；未认证统一返回 40100（HTTP 401），由 Response 中间件包装。
 func Auth(tokens *jwt.Manager) ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
-		if route := r.GetCurrentRoute(); route != nil {
-			if _, ok := publicRoutes[route.Route]; ok {
-				r.Middleware.Next()
-				return
-			}
+		if _, ok := publicRoutes[publicRoute{method: r.Method, path: currentRoute(r)}]; ok {
+			r.Middleware.Next()
+			return
 		}
 		header := r.Header.Get("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") {
@@ -2046,9 +2152,10 @@ cd /root/project/clavis && git add server/internal/model/context.go server/inter
 
 ```go
 // 文件约定（详见 docs/architecture.md 与 docs/extension.md）：
-//   - 职责：跨域响应头与 OPTIONS 预检处理；allowOrigins 来自配置 cors.allowOrigins（逗号分隔，* 表示任意 Origin）。
-//   - 挂载位置：internal/cmd/router.go 的中间件链最外层。
-//   - 注意：* 场景回显请求 Origin 并允许 credentials=true，以支持 refresh token Cookie；OPTIONS 直接返回 204 不进入后续中间件。
+//   - 职责：跨域响应头与 OPTIONS 预检处理；allowOrigins 来自配置 cors.allowOrigins（逗号分隔）。
+//   - 挂载位置：internal/cmd/router.go 的全局中间件链最外层。
+//   - 注意：显式列出的来源才回显 Origin、设置 Vary: Origin 并允许 credentials=true（支持 refresh token Cookie）；
+//     （*）仅设置 Access-Control-Allow-Origin: *，不发送 credentials；OPTIONS 直接返回 204 不进入后续中间件。
 package middleware
 
 import (
@@ -2064,14 +2171,21 @@ func CORS(allowOrigins string) ghttp.HandlerFunc {
 	allowAll := allowed["*"]
 	return func(r *ghttp.Request) {
 		origin := r.Header.Get("Origin")
-		if origin != "" && (allowAll || allowed[origin]) {
+		if origin != "" {
 			h := r.Response.Header()
-			h.Set("Access-Control-Allow-Origin", origin)
-			h.Set("Vary", "Origin")
-			h.Set("Access-Control-Allow-Credentials", "true")
-			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			h.Set("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Requested-With, X-Request-Id")
-			h.Set("Access-Control-Max-Age", "86400")
+			switch {
+			case allowAll:
+				h.Set("Access-Control-Allow-Origin", "*")
+			case allowed[origin]:
+				h.Set("Access-Control-Allow-Origin", origin)
+				h.Set("Vary", "Origin")
+				h.Set("Access-Control-Allow-Credentials", "true")
+			}
+			if allowAll || allowed[origin] {
+				h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+				h.Set("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Requested-With, X-Request-Id")
+				h.Set("Access-Control-Max-Age", "86400")
+			}
 		}
 		if r.Method == http.MethodOptions {
 			r.Response.ClearBuffer()
@@ -2685,7 +2799,7 @@ Expected: `ci ok`（本机无 YAML 解析依赖；CI 上由 GitHub 解析）。
 - [ ] **Step 1: 更新 `docs/architecture.md`**
 
 必须写入的实现事实（与代码一致）：
-- 中间件链顺序：`CORS(allowOrigins)` → `RequestLog` → `Response` → `Auth(tokens)` → `Permission`（工厂形式返回 `ghttp.HandlerFunc`；`RequestLog` 在 `Response` 外层以记录最终状态码）。
+- 中间件链顺序：`CORS(allowOrigins)` → `RequestLog` → `Response` → `Auth(tokens)` → `Permission`（`CORS/RequestLog/Response` 通过 `s.Use` 全局挂载以覆盖未匹配路由与方法不允许；`Auth/Permission` 只挂 `/api/v1` 分组；工厂形式返回 `ghttp.HandlerFunc`；`RequestLog` 在 `Response` 外层以记录最终状态码）。
 - 目录职责补充：`internal/config`（强类型配置加载与校验）、`internal/pkg/jwt`（HS256 双 token 与黑名单）、`internal/bootstrap/dbinit`（DDL 执行 + seed 调用）、`manifest/sql/embed.go`（DDL 嵌入 `sqlfs` 包）。
 - 启动流程：`main.go` 注册 mysql/sqlite 驱动 → `cmd.Main` → `config.Load` → `jwt.NewBlacklist`/`jwt.New` → `g.Server()` → `registerRoutes` → `s.Run()`。
 - `db:init` 流程：由 `database.default.link` 前缀确定 mysql/sqlite → 执行嵌入的 DDL 全部语句 → `seed.Run` 按 `seed.All` 顺序执行（幂等）。
@@ -2698,7 +2812,7 @@ Expected: `ci ok`（本机无 YAML 解析依赖；CI 上由 GitHub 解析）。
 - 将 `database.default.link` 默认值改为 SQLite `sqlite::@file(./clavis.db)`，并在说明中给出 MySQL 示例链接；把「默认 MySQL link」的说法改掉。
 - 明确 `server/.env.example` 是环境变量模板（复制为 `server/.env`，`server/.env` 已被 `.gitignore` 忽略）；把文中所有 `.env.example` 引用改为 `server/.env.example`。
 - 环境变量表至少列出并实测过的项：`GF_SERVER_ADDRESS`、`GF_DATABASE_DEFAULT_LINK`、`GF_DATABASE_DEFAULT_DEBUG`、`GF_JWT_SECRET`、`GF_REDIS_ADDRESS`；其余配置项说明「按 GoFrame `GF_` 规则覆盖」（不要写未经实测的驼峰环境变量名）。
-- 补充：`jwt.accessExpire` / `jwt.refreshExpire` 使用 Go duration 字符串（如 `30m`、`168h`）；`cors.allowOrigins` 逗号分隔，`*` 表示回显任意 Origin 并允许 credentials；`app.syncApiOnStart` 的 API 同步在阶段 3 接入。
+- 补充：`jwt.secret` 必填且至少 32 字节（拒绝空值、公开占位值与过短密钥）；`jwt.accessExpire` / `jwt.refreshExpire` 使用 Go duration 字符串（如 `30m`、`168h`）；`cors.allowOrigins` 逗号分隔，显式来源允许 credentials，`*` 仅允许无 credentials 的跨域请求；`app.syncApiOnStart` 的 API 同步在阶段 3 接入。
 - 明确配置由 `internal/config.Load(ctx)` 一次性读取注入，业务代码不直接散落 `g.Cfg().MustGet`。
 
 - [ ] **Step 3: 更新 `docs/database.md`**

@@ -840,7 +840,7 @@ pnpm build:ele     # 构建 web-ele
 | `logger.stdout` | `true` | 是否输出到标准输出 |
 | `database.default.link` | MySQL link | 数据库连接串；SQLite 示例 `sqlite::@file(./clavis.db)` |
 | `database.default.debug` | `true` | 是否打印 SQL 调试日志（生产建议 `false`） |
-| `jwt.secret` | `change-me-in-production` | JWT 签名密钥（生产必须修改） |
+| `jwt.secret` | 空（必填） | JWT 签名密钥（至少 32 字节随机值；禁止占位值） |
 | `jwt.accessExpire` | `30m` | access token 有效期 |
 | `jwt.refreshExpire` | `168h` | refresh token 有效期（7 天） |
 | `jwt.cookieName` | `clavis_refresh_token` | refresh token 的 Cookie 名 |

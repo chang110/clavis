@@ -17,7 +17,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 ## 生产要点
 
-1. 修改 `jwt.secret`（环境变量 `GF_JWT_SECRET`），设置 `jwt.cookieSecure: true`
+1. 设置 `jwt.secret`（环境变量 `GF_JWT_SECRET`）为至少 32 字节随机密钥，禁止空值或占位值（否则拒绝启动）；设置 `jwt.cookieSecure: true`
 2. `database.default.debug` 置 `false`；`logger.level` 按需调整
 3. 关闭或限制 `/swagger`、`/api.json` 访问
 4. `cors.allowOrigins` 显式列出实际前端域名（跨域携带 refresh token Cookie 必须使用显式来源，不能用 `*`）

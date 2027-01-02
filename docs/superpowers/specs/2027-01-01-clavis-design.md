@@ -150,7 +150,7 @@ database:
     link: "mysql:root:root@tcp(127.0.0.1:3306)/clavis?loc=Local&parseTime=true"
     debug: true
 jwt:
-  secret: "change-me-in-production"
+  secret: ""
   accessExpire: 30m
   refreshExpire: 168h
   cookieName: "clavis_refresh_token"
@@ -168,6 +168,7 @@ app:
 - 数据库访问全部通过 GoFrame ORM（`g.DB()`/`dao`），不写方言 SQL（两份 `manifest/sql` 仅用于初始化）
 - 环境变量覆盖：`GF_` 前缀对应配置路径（点号转下划线并大写，如 `GF_DATABASE_DEFAULT_LINK`）；由于 GoFrame 默认只在配置缺省时回退环境变量，启动与 `db:init` 时由 `internal/config.ApplyEnvOverrides` 显式加载 `server/.env`（不覆盖已有进程环境变量）并把 `GF_*` 写入配置，详见 `docs/configuration.md` 与 `server/.env.example`
 - 跨域：`cors.allowOrigins` 逗号分隔；显式列出的来源回显 `Origin`、设置 `Vary: Origin` 并发送 `Access-Control-Allow-Credentials: true`（refresh token Cookie 必需）；`*` 仅设置 `Access-Control-Allow-Origin: *`，不发送 credentials，需要跨域 Cookie 时必须显式列出来源
+- `jwt.secret` 必填且至少 32 字节，拒绝空值、`change-me-in-production` 等公开占位值与过短密钥；可用 `openssl rand -hex 32` 生成，通过 `GF_JWT_SECRET` 或 `server/.env` 注入，否则启动失败
 
 **Go 版本**：GoFrame v2.10.x 要求 Go ≥ 1.25，`server/go.mod` 声明 `go 1.25.0`；本地 go 1.23 通过 `GOTOOLCHAIN=auto` 自动下载工具链，CI 固定 Go 1.25。
 
