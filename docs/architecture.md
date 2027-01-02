@@ -46,9 +46,13 @@ CORS → RequestLog → Response 通过 `s.Use` 全局挂载，覆盖所有请�
 2. 后续请求携带 `Authorization: Bearer <accessToken>`
 3. access token 过期/无效 → HTTP 401 → 前端自动 `POST /api/v1/auth/refresh` 换取新 token 并重放请求；失败则登出
 4. 权限判定：角色 → `cl_role_api` → `cl_api`；`super_admin` 角色直接放行
-5. 按钮级权限码：`/auth/codes` 返回当前用户所有菜单节点的 `permission`
+5. 按钮级权限码：`/auth/codes` 返回当前用户所有可用菜单节点的 `permission`（去重排序；`super_admin` 取全部启用菜单，其余按启用角色绑定）
 
 JWT 使用 HS256：access payload 含 `uid, username, roles[], typ=access, iss=clavis, sub=uid, jti, iat, exp`（默认 30 分钟）；refresh 同理 `typ=refresh`（默认 7 天）。黑名单 jti 默认存 gcache，`redis.address` 非空时改用 Redis；Auth 中间件检查黑名单；未认证统一 40100 / HTTP 401。
+
+- 登录校验用户名 + bcrypt 密码并拒绝禁用用户；refresh Cookie 名为 `clavis_refresh_token`（Path=/api/v1/auth、HttpOnly、SameSite=Lax、`Secure` 由配置控制）。
+- `POST /api/v1/auth/refresh` 读取 Cookie，校验并吊销旧 refresh，重新签发 access + refresh 并轮换 Cookie，返回纯字符串新 access token；旧 refresh 重放返回 40100。
+- `POST /api/v1/auth/logout` 吊销当前 refresh 与 Authorization access、清除 Cookie；`GET /api/v1/user/info` 返回用户信息（`homePath=/dashboard/index`）；`GET /api/v1/menu/all` 返回按角色过滤的 Vben 路由树（仅 catalog/menu 节点，按 order 排序）。
 
 ## 错误码
 

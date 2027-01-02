@@ -33,7 +33,7 @@ web/
 |---|---|---|
 | `loginApi` | `POST /auth/login` | `{ code, message, data: { accessToken } }` |
 | `refreshTokenApi` | `POST /auth/refresh` | 纯字符串新 access token（不包装） |
-| `logoutApi` | `POST /auth/logout` | `{ code, message, data: null }` |
+| `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }` |
 | `getAccessCodesApi` | `GET /auth/codes` | `{ code, message, data: string[] }` |
 | `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }` |
 | `getAllMenusApi` | `GET /menu/all` | `{ code, message, data: RouteRecordStringComponent[] }` |

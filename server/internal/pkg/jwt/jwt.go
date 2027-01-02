@@ -93,6 +93,11 @@ func (m *Manager) generate(uid int64, username string, roles []string, typ strin
 	return jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, claims).SignedString(m.secret)
 }
 
+// RefreshExpire 返回配置的 refresh token 有效期（供下发 Cookie 的 Max-Age 使用）。
+func (m *Manager) RefreshExpire() time.Duration {
+	return m.refreshExpire
+}
+
 // ParseAccessToken 校验并解析 access token。
 func (m *Manager) ParseAccessToken(tokenStr string) (*Claims, error) {
 	return m.parse(tokenStr, TokenTypeAccess)
