@@ -26,7 +26,8 @@
 - 前端 CI `web` job（Node 24 + pnpm 10.33.4：`install --frozen-lockfile`、`check:type`、`build:ele`）、`Makefile license-check` 增加 `web/LICENSE`/`web/README.md` 校验、`THIRD_PARTY_NOTICES.md` 补充 npm 依赖与 Go bcrypt 依赖说明
 - 前端端到端冒烟：Playwright 真实浏览器覆盖登录、首页统计与用户/角色/菜单/接口/字典/文章六组 CRUD/分配/同步，全部通过且无控制台错误与 500
 - 前端构建安全基线：移除生产 HTML 的第三方统计脚本与 `window` 运行时配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录/刷新请求启用 `withCredentials: true`；删除上游演示路由、About/Profile 页面、demos 语言包与个人中心入口模板
-- 阶段 5 自动化验收：新增 `server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole`，以真实 HTTP + 临时 SQLite 固定设计 §6.4 第 5 步只读角色场景（绑定 `System`/`SystemUser` 菜单、`SystemUserList` 只读按钮与 `GET /api/v1/system/users` API；`/auth/codes` 仅 `system:user:list`、`/menu/all` 仅用户管理、列表 200、写接口与未授权接口 403/40300 且不落库）
+- 阶段 5 自动化验收：新增 `server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole`，以真实 HTTP + 临时 SQLite 固定设计 §6.4 第 5 步只读角色场景（绑定 `System`/`SystemUser` 菜单、`SystemUserList` 只读按钮与 `GET /api/v1/system/users` API；`/auth/codes` 仅 `system:user:list`、`/menu/all` 仅用户管理、`/user/info.homePath=/system/user`、列表 200、写接口与未授权接口 403/40300 且不落库）
+- 阶段 5 真实端到端验收：临时 SQLite 连续两次 `db:init` 幂等、`server/hack/smoke.sh` 输出 `SMOKE OK`、Playwright 浏览器验收管理员 7 个菜单页面与只读角色用户管理页（只读菜单、无新增按钮、直连写接口 403/40300），无 500 与页面异常；临时进程/库/配置均已清理
 
 ### Changed
 
@@ -35,6 +36,7 @@
 - 清理已删除应用的 `pnpm-workspace.yaml` catalog 与 `pnpm-lock.yaml` 残留（ant-design-vue/antdv-next/naive-ui/tdesign-vue-next/secure-ls/vitepress 等）；`AGENTS.md`/`CONTRIBUTING.md` 与 `docs/frontend.md`/设计说明的 Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`，`check-docs` 增加版本文档一致性校验
 - 更新 `docs/frontend.md` 为已落地实况、`docs/extension.md` 补前端页面/API 实证与约定头、`docs/architecture.md`/`docs/roadmap.md`/`docs/development.md`/`docs/configuration.md`/设计说明与 README 同步阶段 4 现状；Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`
 - 阶段 5 文档校对：`docs/configuration.md` 配置行为标题统一为「运行时配置行为」并补充前端标题/命名空间变量；`docs/development.md` 说明 `go test ./...` 含只读角色验收测试；设计说明补阶段 5 第 5 步落地与状态；`docs/roadmap.md` 标注阶段 5 验收进度、部署模板与文档定稿继续留阶段 6
+- 阶段 5 验收修复同步文档：`docs/architecture.md`、`docs/frontend.md`、`docs/roadmap.md` 与设计说明更新 `user/info.homePath` 动态首页路径与用户页角色列表权限门控，阶段 5 计划记录实际验收结果
 
 ### Fixed
 
@@ -48,3 +50,4 @@
 - 阶段 4 冒烟修复：角色分配菜单/接口前端按后端 `{menuIds}` / `{apiIds}` 包装对象解包（`api/system/role.ts` 增加 `MenuBinding`/`ApiBinding`，`views/system/role/index.vue` 使用包装字段），修复分配对话框打开异常与勾选不持久化
 - 处理阶段 4 整分支评审：角色分配菜单回显只勾选叶子节点（避免父节点级联勾选全部后代，导致只读角色被授予写按钮权限）；移除生产统计脚本/运行时配置注入/SecureLS/演示路由/About/Profile/个人中心入口；登录与刷新启用 withCredentials；补齐 Makefile/check-docs 安全、品牌、lockfile 与版本口径校验；菜单标题英文作为已知限制写入设计说明
 - 处理阶段 4 PR 评审：`POST /api/v1/auth/logout` 改为公开接口，access token 缺失/失效时仍可凭 refresh Cookie 撤销并清 Cookie，前端登出仅在后端成功后清空本地状态、失败时提示并保留会话；`.env.development`/`.env.production` 显式声明 `VITE_APP_TITLE`/`VITE_APP_NAMESPACE`；删除残留的 `.gitpod.yml` 与引用已删 `playground/dist` 的 `web/scripts/deploy`（移除 `build:docker` 脚本）；同步前端/架构/后端/权限/扩展文档与设计说明
+- 阶段 5 浏览器验收修复：只读角色登录原固定跳转 `/dashboard/index` 导致 404，改为按当前角色可见菜单动态计算 `user/info.homePath`（首个可访问非隐藏页面，缺省 `/dashboard/index`，新增 `firstMenuPath` 单测）；只读用户访问用户管理页时若无 `system:role:list` 则跳过角色列表请求并回退显示角色 ID，避免多余 403

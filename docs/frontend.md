@@ -44,7 +44,7 @@ web/
 |---|---|---|---|
 | 登录 | `/auth/login` | `views/_core/authentication/login.vue` | 账号密码登录，隐藏二维码/注册/手机登录入口 |
 | 首页 | `/dashboard/index` | `views/dashboard/index.vue` | 5 项统计卡片（用户/角色/菜单/API/文章，数据来自 `GET /system/stats`）与欢迎信息 |
-| 用户管理 | `/system/user` | `views/system/user/index.vue` | 搜索、分页、新增/编辑（含角色多选）、重置密码、启用/禁用、删除 |
+| 用户管理 | `/system/user` | `views/system/user/index.vue` | 搜索、分页、新增/编辑（含角色多选）、重置密码、启用/禁用、删除；无 `system:role:list` 时不请求角色列表（角色列回退显示角色 ID） |
 | 角色管理 | `/system/role` | `views/system/role/index.vue` | 列表/新增/编辑/删除、分配菜单（树形勾选）、分配 API（表格多选） |
 | 菜单管理 | `/system/menu` | `views/system/menu/index.vue` | 树形表格、目录/菜单/按钮联动表单、新增子节点、删除 |
 | 接口管理 | `/system/api` | `views/system/api/index.vue` | 搜索、分页、新增/编辑/删除、一键同步（`POST /system/apis/sync`） |
@@ -53,7 +53,7 @@ web/
 
 ## 关键约定
 
-- `preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`theme.mode: 'light'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'` / `companySiteLink: ''` / `enable: false`
+- `preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`theme.mode: 'light'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'` / `companySiteLink: ''` / `enable: false`；登录落地页优先使用 `GET /user/info` 返回的 `homePath`（首个可访问页面路径），`defaultHomePath` 作为兜底
 - 接口前缀：`VITE_GLOB_API_URL=/api/v1`；开发服务器 `vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`（不读取环境变量；改后端端口需同步改 `vite.config.ts`）
 - 响应约定：`{code, message, data}`，`code === 0` 成功，由 Vben `defaultResponseInterceptor` 解开 `data`；失败时提示后端 `message`
 - HTTP 401 触发自动刷新（`POST /auth/refresh` 返回纯字符串 token，同时轮换 HttpOnly refresh Cookie）；403 无权限
@@ -65,7 +65,7 @@ web/
 | `refreshTokenApi` | `POST /auth/refresh` | 纯字符串新 access token（不包装 JSON），使用 `baseRequestClient` 读取 `AxiosResponse.data` |
 | `logoutApi` | `POST /auth/logout` | `{ code, message, data: {} }`；使用 `baseRequestClient` 并手动附带 `Authorization: Bearer <accessToken>`、`withCredentials`，确保后端吊销 access 与 refresh；登出为公开接口，access token 失效时后端仍凭 refresh Cookie 撤销会话并清 Cookie |
 | `getAccessCodesApi` | `GET /auth/codes` | `{ code, message, data: string[] }` |
-| `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }` |
+| `getUserInfoApi` | `GET /user/info` | `{ code, message, data: UserInfo }`；`homePath` 为首个可访问的非隐藏页面路径（无可见页面回退 `/dashboard/index`） |
 | `getAllMenusApi` | `GET /menu/all` | `{ code, message, data: RouteRecordStringComponent[] }` |
 
 - 登出失败处理：`logout()` 仅在 `logoutApi` 成功后清空本地 stores 并跳转登录页；失败时提示「退出登录失败，请检查网络后重试」并保留本地状态与 refresh Cookie，避免假登出
