@@ -70,3 +70,33 @@ func TestCheckPermission(t *testing.T) {
 		})
 	}
 }
+
+func TestIsLoginOnly(t *testing.T) {
+	allowed := []struct{ method, route string }{
+		{"GET", "/api/v1/auth/codes"},
+		{"POST", "/api/v1/auth/logout"},
+		{"GET", "/api/v1/user/info"},
+		{"GET", "/api/v1/menu/all"},
+		{"GET", "/api/v1/system/stats"},
+		{"GET", "/api/v1/system/dicts/{typeCode}"},
+	}
+	for _, c := range allowed {
+		if !isLoginOnly(c.method, c.route) {
+			t.Errorf("isLoginOnly(%q, %q) = false, want true", c.method, c.route)
+		}
+	}
+	denied := []struct{ method, route string }{
+		{"POST", "/api/v1/user/info"},
+		{"GET", "/api/v1/auth/logout"},
+		{"GET", "/api/v1/auth/login"},
+		{"POST", "/api/v1/auth/login"},
+		{"GET", "/api/v1/system/users"},
+		{"GET", "/api/v1/system/dicts/priority"},
+		{"", ""},
+	}
+	for _, c := range denied {
+		if isLoginOnly(c.method, c.route) {
+			t.Errorf("isLoginOnly(%q, %q) = true, want false", c.method, c.route)
+		}
+	}
+}

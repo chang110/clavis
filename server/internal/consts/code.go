@@ -15,6 +15,7 @@ import (
 
 var (
 	CodeOK            = gcode.New(0, "ok", nil)
+	CodeBusiness      = gcode.New(10000, "业务错误", nil)
 	CodeInvalidParam  = gcode.New(40000, "参数校验失败", nil)
 	CodeUnauthorized  = gcode.New(40100, "未认证", nil)
 	CodeForbidden     = gcode.New(40300, "无权限", nil)
