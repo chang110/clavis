@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# 约定（详见 docs/deployment.md）：
+#   - 职责：多阶段构建后端静态二进制；运行镜像保留 manifest 配置与许可证/声明。
+#   - 该改哪里：Go 版本、复制文件或运行镜像变化时同步 docs/deployment.md 与 scripts/check-deploy.mjs。
+#   - 禁止事项：不要把真实密钥烘焙进镜像；不要删除 manifest 或许可证目录。
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+ENV GOTOOLCHAIN=local CGO_ENABLED=0
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server/ ./
+RUN go build -trimpath -ldflags="-s -w" -o /out/clavis .
+
+FROM alpine:3.20
+WORKDIR /app
+RUN apk add --no-cache ca-certificates tzdata && mkdir -p /app/licenses/web
+COPY --from=build /out/clavis /app/clavis
+COPY --from=build /src/manifest /app/manifest
+COPY LICENSE THIRD_PARTY_NOTICES.md /app/licenses/
+COPY web/LICENSE /app/licenses/web/LICENSE
+EXPOSE 8000
+ENTRYPOINT ["/app/clavis"]

@@ -1,0 +1,26 @@
+# 约定（详见 docs/deployment.md 与 scripts/check-deploy.mjs）：
+#   - 缩小镜像构建上下文并防止本机密钥/缓存进入镜像；不得忽略 web 的 .env.development/.env.production 或 LICENSE。
+.git
+.github
+.superpowers
+.vscode
+.idea
+docs
+server/tmp
+server/clavis.db*
+*.log
+.env
+**/.env
+**/.env.local
+**/.env.*.local
+deploy/.env
+node_modules
+**/node_modules
+dist
+**/dist
+.turbo
+**/.turbo
+.vite
+**/.vite
+**/*.tsbuildinfo
+coverage

@@ -28,6 +28,8 @@
 - 前端构建安全基线：移除生产 HTML 的第三方统计脚本与 `window` 运行时配置注入（`_app.config.js` / `_VBEN_ADMIN_PRO_APP_CONF_`），移除 `SecureLS`（Pinia 持久化直接使用 `localStorage`）；登录/刷新请求启用 `withCredentials: true`；删除上游演示路由、About/Profile 页面、demos 语言包与个人中心入口模板
 - 阶段 5 自动化验收：新增 `server/internal/cmd/acceptance_test.go` 的 `TestAcceptanceReadonlyRole`，以真实 HTTP + 临时 SQLite 固定设计 §6.4 第 5 步只读角色场景（绑定 `System`/`SystemUser` 菜单、`SystemUserList` 只读按钮与 `GET /api/v1/system/users` API；`/auth/codes` 仅 `system:user:list`、`/menu/all` 仅用户管理、`/user/info.homePath=/system/user`、列表 200、写接口与未授权接口 403/40300 且不落库）
 - 阶段 5 真实端到端验收：临时 SQLite 连续两次 `db:init` 幂等、`server/hack/smoke.sh` 输出 `SMOKE OK`、Playwright 浏览器验收管理员 7 个菜单页面与只读角色用户管理页（只读菜单、无新增按钮、直连写接口 403/40300），无 500 与页面异常；临时进程/库/配置均已清理
+- 阶段 6 部署模板：`deploy/docker-compose.yml`（MySQL 8.4 + 可选 Redis 7 + server + web，健康检查/命名卷/必填环境变量）、`deploy/Dockerfile.server`、`deploy/Dockerfile.web`、`deploy/nginx.conf`、`deploy/.env.example` 与根 `.dockerignore`，镜像/静态产物随附 `LICENSE`、`THIRD_PARTY_NOTICES.md` 与 `web/LICENSE`
+- 部署模板校验：`scripts/check-deploy.mjs` 与 `make deploy-check`（静态契约检查 + 可用时 `docker compose config -q`），接入 CI `docs-check`
 
 ### Changed
 
@@ -37,6 +39,7 @@
 - 更新 `docs/frontend.md` 为已落地实况、`docs/extension.md` 补前端页面/API 实证与约定头、`docs/architecture.md`/`docs/roadmap.md`/`docs/development.md`/`docs/configuration.md`/设计说明与 README 同步阶段 4 现状；Node/pnpm 版本口径统一为 `^22.18.0 || ^24.0.0` / pnpm `10.33.4`
 - 阶段 5 文档校对：`docs/configuration.md` 配置行为标题统一为「运行时配置行为」并补充前端标题/命名空间变量；`docs/development.md` 说明 `go test ./...` 含只读角色验收测试；设计说明补阶段 5 第 5 步落地与状态；`docs/roadmap.md` 标注阶段 5 验收进度、部署模板与文档定稿继续留阶段 6
 - 阶段 5 验收修复同步文档：`docs/architecture.md`、`docs/frontend.md`、`docs/roadmap.md` 与设计说明更新 `user/info.homePath` 动态首页路径与用户页角色列表权限门控，阶段 5 计划记录实际验收结果
+- 阶段 6 部署文档落地：`docs/deployment.md` 由占位改为完整部署指南（Compose 快速开始、环境变量、可选 Redis、首次初始化、HTTPS/Nginx、升级回滚、备份恢复、许可证与排查），并更新部署模板校验入口
 
 ### Fixed
 

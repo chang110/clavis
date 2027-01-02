@@ -1,7 +1,10 @@
-.PHONY: docs-check license-check server-db-init server-dev server-test web-dev web-build
+.PHONY: docs-check deploy-check license-check server-db-init server-dev server-test web-dev web-build
 
 docs-check:
 	node scripts/check-docs.mjs
+
+deploy-check:
+	node scripts/check-deploy.mjs
 
 license-check:
 	test -s LICENSE
