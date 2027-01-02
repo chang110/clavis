@@ -5,7 +5,7 @@
 //   - CORS → RequestLog → Response 全局挂载（未匹配路由也走统一响应）；Auth → Permission 只挂在 /api/v1 分组已匹配路由上。
 //   - 免登录白名单维护在 internal/middleware/auth.go；固定完整顺序为 CORS → RequestLog → Response → Auth → Permission。
 //   - 修改 /api/v1 前缀需同步：cl_api.path 数据、前端 VITE_GLOB_API_URL、refresh Cookie Path（/api/v1/auth）。
-//   - 当前已接入 auth、system（用户、角色、菜单、API、字典、统计）模块；后续模块按计划继续在本文件追加绑定。
+//   - 当前已接入 auth、system（用户、角色、菜单、API、字典、统计）、example（示例文章）模块；后续模块按计划继续在本文件追加绑定。
 package cmd
 
 import (
@@ -13,6 +13,7 @@ import (
 
 	"github.com/chang110/clavis/internal/config"
 	authctl "github.com/chang110/clavis/internal/controller/auth"
+	examplectl "github.com/chang110/clavis/internal/controller/example"
 	systemctl "github.com/chang110/clavis/internal/controller/system"
 	_ "github.com/chang110/clavis/internal/logic"
 	authlogic "github.com/chang110/clavis/internal/logic/auth"
@@ -40,7 +41,7 @@ func registerRoutesWith(s *ghttp.Server, cfg *config.Config, tokens *jwt.Manager
 			middleware.Auth(tokens),
 			middleware.Permission(),
 		)
-		group.Bind(authctl.NewV1(), systemctl.NewV1())
+		group.Bind(authctl.NewV1(), systemctl.NewV1(), examplectl.NewV1())
 		if bind != nil {
 			bind(group)
 		}

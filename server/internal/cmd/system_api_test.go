@@ -103,6 +103,11 @@ func currentBusinessRoutes() []apiRouteKey {
 		{http.MethodDelete, "/api/v1/system/dict-data/{id}"},
 		{http.MethodGet, "/api/v1/system/dicts/{typeCode}"},
 		{http.MethodGet, "/api/v1/system/stats"},
+		{http.MethodGet, "/api/v1/example/articles"},
+		{http.MethodPost, "/api/v1/example/articles"},
+		{http.MethodGet, "/api/v1/example/articles/{id}"},
+		{http.MethodPut, "/api/v1/example/articles/{id}"},
+		{http.MethodDelete, "/api/v1/example/articles/{id}"},
 	}
 }
 
@@ -369,6 +374,8 @@ func TestSystemApi(t *testing.T) {
 			{http.MethodGet, "/api/v1/menu/all"}:                true,
 			{http.MethodGet, "/api/v1/system/stats"}:            true,
 			{http.MethodGet, "/api/v1/system/dicts/{typeCode}"}: true,
+			{http.MethodGet, "/api/v1/example/articles"}:        true,
+			{http.MethodGet, "/api/v1/example/articles/{id}"}:   true,
 		}
 		gotUser := apiBindings(t, userRoleID)
 		if len(gotUser) != len(wantUser) {
@@ -423,11 +430,19 @@ func TestSystemApi(t *testing.T) {
 		if status != http.StatusForbidden || res.Code != 40300 {
 			t.Fatalf("user-role user list users: status=%d res=%+v", status, res)
 		}
-		for _, path := range []string{"/api/v1/auth/codes", "/api/v1/user/info", "/api/v1/menu/all"} {
+		articleID, err := g.DB().Model("cl_example_article").WhereNull("deleted_at").Value("id")
+		if err != nil || articleID.Int64() == 0 {
+			t.Fatalf("query example article: id=%v err=%v", articleID, err)
+		}
+		for _, path := range []string{"/api/v1/auth/codes", "/api/v1/user/info", "/api/v1/menu/all", "/api/v1/example/articles", fmt.Sprintf("/api/v1/example/articles/%d", articleID.Int64())} {
 			status, _, res := doSystemRequest(t, http.MethodGet, base+path, nil, userHeader)
 			if status != http.StatusOK || res.Code != 0 {
 				t.Fatalf("user-role login-only GET %s: status=%d res=%+v", path, status, res)
 			}
+		}
+		status, _, res = doSystemRequest(t, http.MethodPost, base+"/api/v1/example/articles", map[string]any{"title": "用户不应创建"}, userHeader)
+		if status != http.StatusForbidden || res.Code != 40300 {
+			t.Fatalf("user-role create article should be forbidden: status=%d res=%+v", status, res)
 		}
 		status, _, res = doSystemRequest(t, http.MethodGet, base+"/api/v1/system/users", nil, nil)
 		if status != http.StatusUnauthorized || res.Code != 40100 {

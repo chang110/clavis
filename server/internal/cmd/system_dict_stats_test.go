@@ -496,7 +496,7 @@ func TestSystemStats(t *testing.T) {
 	}
 
 	baseline := getStats(adminHeader)
-	if baseline.UserCount < 1 || baseline.RoleCount < 3 || baseline.MenuCount < 37 || baseline.ApiCount < 1 || baseline.ArticleCount < 0 {
+	if baseline.UserCount < 1 || baseline.RoleCount < 3 || baseline.MenuCount < 37 || baseline.ApiCount < 1 || baseline.ArticleCount < 3 {
 		t.Fatalf("baseline stats look wrong: %+v", baseline)
 	}
 

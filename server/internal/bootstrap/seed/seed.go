@@ -25,6 +25,7 @@ type Module struct {
 // All 是有序的模块种子清单；db:init 按顺序执行，遇错停止。
 var All = []Module{
 	{Name: "system", Seed: SeedSystem},
+	{Name: "example", Seed: SeedExample},
 }
 
 // Run 依次执行 All 中的种子；任一失败立即返回并包装模块名。重复执行必须无副作用（各 seed 负责幂等）。
