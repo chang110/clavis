@@ -24,4 +24,4 @@ redis:
 cors:
   allowOrigins: "http://localhost:5777,http://127.0.0.1:5777" # 允许的来源，逗号分隔；显式列出的来源允许 credentials（Cookie）；* 表示任意来源但不允许 credentials
 app:
-  syncApiOnStart: true                    # 启动时自动补齐 cl_api 缺失路由（阶段 3 接入）
+  syncApiOnStart: true                    # 启动时自动补齐 cl_api 缺失路由并确保默认角色 API 绑定

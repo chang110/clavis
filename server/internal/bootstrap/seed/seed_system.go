@@ -349,3 +349,67 @@ func ensureUserRole(ctx context.Context, tx gdb.TX, userID, roleID int64) error 
 	_, err = tx.Model("cl_user_role").Ctx(ctx).Data(g.Map{"user_id": userID, "role_id": roleID}).Insert()
 	return err
 }
+
+// EnsureDefaultRoleAPIBindings 幂等补齐内置角色的默认 API 绑定：admin 绑定全部 cl_api，
+// user 绑定登录即可接口与示例只读接口；尚未注册的接口跳过，重复执行不产生重复绑定。
+func EnsureDefaultRoleAPIBindings(ctx context.Context) error {
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		roleIDs := make(map[string]int64, 2)
+		for _, code := range []string{consts.RoleAdmin, consts.RoleUser} {
+			v, err := tx.Model("cl_role").Ctx(ctx).Where("code", code).Value("id")
+			if err != nil {
+				return err
+			}
+			id := v.Int64()
+			if id == 0 {
+				return fmt.Errorf("默认角色 %s 不存在", code)
+			}
+			roleIDs[code] = id
+		}
+		bind := func(roleID, apiID int64) error {
+			n, err := tx.Model("cl_role_api").Ctx(ctx).Where("role_id", roleID).Where("api_id", apiID).Count()
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return nil
+			}
+			_, err = tx.Model("cl_role_api").Ctx(ctx).Data(g.Map{"role_id": roleID, "api_id": apiID}).Insert()
+			return err
+		}
+		adminApis, err := tx.Model("cl_api").Ctx(ctx).Fields("id").All()
+		if err != nil {
+			return err
+		}
+		for _, row := range adminApis {
+			if err := bind(roleIDs[consts.RoleAdmin], row["id"].Int64()); err != nil {
+				return err
+			}
+		}
+		userAPIs := []struct {
+			Method string
+			Path   string
+		}{
+			{"GET", "/api/v1/auth/codes"},
+			{"POST", "/api/v1/auth/logout"},
+			{"GET", "/api/v1/user/info"},
+			{"GET", "/api/v1/menu/all"},
+			{"GET", "/api/v1/system/stats"},
+			{"GET", "/api/v1/system/dicts/{typeCode}"},
+			{"GET", "/api/v1/example/articles"},
+			{"GET", "/api/v1/example/articles/{id}"},
+		}
+		for _, target := range userAPIs {
+			v, err := tx.Model("cl_api").Ctx(ctx).Where("method", target.Method).Where("path", target.Path).Value("id")
+			if err != nil {
+				return err
+			}
+			if id := v.Int64(); id > 0 {
+				if err := bind(roleIDs[consts.RoleUser], id); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}

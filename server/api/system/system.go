@@ -11,6 +11,11 @@ import (
 )
 
 type ISystemV1 interface {
+	ApiList(ctx context.Context, req *v1.ApiListReq) (res *v1.ApiListRes, err error)
+	ApiCreate(ctx context.Context, req *v1.ApiCreateReq) (res *v1.ApiCreateRes, err error)
+	ApiUpdate(ctx context.Context, req *v1.ApiUpdateReq) (res *v1.ApiUpdateRes, err error)
+	ApiDelete(ctx context.Context, req *v1.ApiDeleteReq) (res *v1.ApiDeleteRes, err error)
+	ApiSync(ctx context.Context, req *v1.ApiSyncReq) (res *v1.ApiSyncRes, err error)
 	MenuList(ctx context.Context, req *v1.MenuListReq) (res *v1.MenuListRes, err error)
 	MenuGet(ctx context.Context, req *v1.MenuGetReq) (res *v1.MenuGetRes, err error)
 	MenuCreate(ctx context.Context, req *v1.MenuCreateReq) (res *v1.MenuCreateRes, err error)
