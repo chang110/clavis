@@ -149,7 +149,7 @@ func TestAcceptanceReadonlyRole(t *testing.T) {
 		t.Fatalf("readonly codes = %v, want [system:user:list]", codes)
 	}
 
-	// 菜单树只包含 System → SystemUser，且不包含 button。
+	// 菜单树只包含 System → SystemUser；按钮节点不进入路由树。
 	status, _, res = doSystemRequest(t, http.MethodGet, base+"/api/v1/menu/all", nil, userHeader)
 	if status != http.StatusOK || res.Code != 0 {
 		t.Fatalf("readonly menu/all: status=%d res=%+v data=%s", status, res, res.Data)
@@ -168,10 +168,8 @@ func TestAcceptanceReadonlyRole(t *testing.T) {
 	if child.Name != "SystemUser" || child.Path != "user" || child.Component != "/system/user/index" {
 		t.Fatalf("readonly child menu = %+v, want SystemUser /system/user/index", child)
 	}
-	for _, node := range []*model.RouterRecord{menuTree[0], child} {
-		if strings.EqualFold(node.Name, "button") {
-			t.Fatalf("unexpected button node in menu tree: %+v", node)
-		}
+	if len(child.Children) != 0 {
+		t.Fatalf("unexpected children under SystemUser (button nodes must not be in menu tree): %+v", child.Children)
 	}
 
 	// 已授权的用户列表接口可访问，响应不包含密码字段。

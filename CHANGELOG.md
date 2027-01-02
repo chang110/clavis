@@ -50,4 +50,5 @@
 - 阶段 4 冒烟修复：角色分配菜单/接口前端按后端 `{menuIds}` / `{apiIds}` 包装对象解包（`api/system/role.ts` 增加 `MenuBinding`/`ApiBinding`，`views/system/role/index.vue` 使用包装字段），修复分配对话框打开异常与勾选不持久化
 - 处理阶段 4 整分支评审：角色分配菜单回显只勾选叶子节点（避免父节点级联勾选全部后代，导致只读角色被授予写按钮权限）；移除生产统计脚本/运行时配置注入/SecureLS/演示路由/About/Profile/个人中心入口；登录与刷新启用 withCredentials；补齐 Makefile/check-docs 安全、品牌、lockfile 与版本口径校验；菜单标题英文作为已知限制写入设计说明
 - 处理阶段 4 PR 评审：`POST /api/v1/auth/logout` 改为公开接口，access token 缺失/失效时仍可凭 refresh Cookie 撤销并清 Cookie，前端登出仅在后端成功后清空本地状态、失败时提示并保留会话；`.env.development`/`.env.production` 显式声明 `VITE_APP_TITLE`/`VITE_APP_NAMESPACE`；删除残留的 `.gitpod.yml` 与引用已删 `playground/dist` 的 `web/scripts/deploy`（移除 `build:docker` 脚本）；同步前端/架构/后端/权限/扩展文档与设计说明
+- 阶段 5 整分支评审修复：`TestAcceptanceReadonlyRole` 增强 `menu/all` 断言（校验 `SystemUser` 无子节点，按钮节点不进入路由树），移除无效的 `Name == button` 检查
 - 阶段 5 浏览器验收修复：只读角色登录原固定跳转 `/dashboard/index` 导致 404，改为按当前角色可见菜单动态计算 `user/info.homePath`（首个可访问非隐藏页面，缺省 `/dashboard/index`，新增 `firstMenuPath` 单测）；只读用户访问用户管理页时若无 `system:role:list` 则跳过角色列表请求并回退显示角色 ID，避免多余 403
