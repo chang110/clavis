@@ -1,7 +1,7 @@
 // 文件约定（详见 docs/architecture.md 的鉴权链路与 docs/extension.md）：
-//   - 职责：解析 Authorization: Bearer <access token>，校验签名/过期/类型/黑名单后把当前用户写入请求上下文。
+//   - 职责：解析 Authorization: Bearer <access token>，校验签名/过期/类型/黑名单后实时校验用户状态与启用角色，并把当前用户写入请求上下文。
 //   - 白名单：免登录路由只在下方 publicRoutes 维护（完整路由模板，含 /api/v1 前缀）；新增公开接口改这里并同步文档。
-//   - 禁止：不要在本文件写业务逻辑；权限校验属于 permission.go。
+//   - 禁止：不要在本文件写业务逻辑；权限校验属于 permission.go；授权判定不得直接使用 access token 中可能过期的状态与角色 claims。
 package middleware
 
 import (
@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"github.com/chang110/clavis/internal/consts"
@@ -39,7 +40,7 @@ func currentRoute(r *ghttp.Request) string {
 	return serve.Handler.Router.Uri
 }
 
-// Auth 返回认证中间件：解析 Authorization: Bearer <access token>，校验后把当前用户写入 ctx。
+// Auth 返回认证中间件：解析 Authorization: Bearer <access token>，校验黑名单并实时查询用户状态与启用角色后写入 ctx。
 // 免登录路由见 publicRoutes；未认证统一返回 40100（HTTP 401），由 Response 中间件包装。
 func Auth(tokens *jwt.Manager) ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
@@ -67,12 +68,40 @@ func Auth(tokens *jwt.Manager) ghttp.HandlerFunc {
 			r.SetError(gerror.NewCode(consts.CodeUnauthorized, "登录已失效，请重新登录"))
 			return
 		}
+		ctx := r.Context()
+		record, err := g.DB().Model("cl_user").Ctx(ctx).
+			Fields("username,status").Where("id", claims.Uid).WhereNull("deleted_at").One()
+		if err != nil {
+			g.Log().Errorf(ctx, "load current user failed: %+v", err)
+			r.SetError(gerror.NewCode(consts.CodeInternalError, "认证服务异常"))
+			return
+		}
+		if record.IsEmpty() || record["status"].Int() != 1 {
+			r.SetError(gerror.NewCode(consts.CodeUnauthorized, "账号已被禁用或不存在，请重新登录"))
+			return
+		}
+		roleRows, err := g.DB().Model("cl_user_role ur").Ctx(ctx).
+			InnerJoin("cl_role r", "r.id = ur.role_id").
+			Fields("r.code").
+			Where("ur.user_id", claims.Uid).
+			Where("r.status", 1).
+			Order("r.sort ASC, r.id ASC").
+			All()
+		if err != nil {
+			g.Log().Errorf(ctx, "load current user roles failed: %+v", err)
+			r.SetError(gerror.NewCode(consts.CodeInternalError, "认证服务异常"))
+			return
+		}
+		roles := make([]string, 0, len(roleRows))
+		for _, row := range roleRows {
+			roles = append(roles, row["code"].String())
+		}
 		user := &model.ContextUser{
 			Uid:      claims.Uid,
-			Username: claims.Username,
-			Roles:    claims.Roles,
+			Username: record["username"].String(),
+			Roles:    roles,
 		}
-		r.SetCtx(model.WithUser(r.Context(), user))
+		r.SetCtx(model.WithUser(ctx, user))
 		r.Middleware.Next()
 	}
 }

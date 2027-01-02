@@ -21,27 +21,58 @@
 
 示例：用户模块加「批量禁用」`POST /api/v1/system/users/batch-disable`。
 
-1. `server/api/system/v1/user.go` 增加 Req/Res（`g.Meta` 的 path **不写** `/api/v1` 前缀，入参用 `v:` 校验）
-2. `cd server && gf gen ctrl`，在 `internal/controller/system/` 实现方法，转发到 `service.User()` 对应方法
-3. 在 `internal/logic/system/user/` 实现业务，`gf gen service` 更新 `internal/service`
+1. `server/api/system/v1/user.go` 增加 Req/Res（`g.Meta` 的 path **不写** `/api/v1` 前缀，如 `path:"/system/users/batch-disable" method:"post"`；入参用 `v:` 标签校验）
+2. `cd server && gf gen ctrl -m -y` 更新接口与 controller 骨架；在 `internal/controller/system/` 实现方法，只转发 `service.User()` 对应方法
+3. 在 `internal/logic/user/` 实现业务，执行 `gf gen service` 更新 `internal/service`（生成文件不手改）；返回值/入参结构放 `internal/model`
 4. 权限码：优先复用已有（如 `system:user:update`）；确需新增则在 `internal/bootstrap/seed/seed_system.go` 增加按钮节点与 `permission`
-5. API 记录：无需手工处理（阶段 3 接入后，启动时 `app.syncApiOnStart` 自动补齐，或 `POST /api/v1/system/apis/sync`）
-6. 后台「角色管理」给角色授权（分配 API / 菜单）
-7. 补测试（正常 + 权限/校验异常路径）
-8. 更新 `docs/permissions.md`（新增权限码时）、`docs/architecture.md`（新增错误码时）、`CHANGELOG.md`
+5. API 记录：无需手工处理；启动时 `app.syncApiOnStart: true` 自动补齐缺失路由，或调用 `POST /api/v1/system/apis/sync`（只增不删、幂等，并补齐默认角色绑定）
+6. 后台「角色管理」给角色授权（分配 API / 菜单）；未登记 `cl_api` 的受保护接口默认拒绝（40300，fail-closed），需先同步/登记 API 并绑定角色；真正登录即可的接口才在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记
+7. 补测试（正常 + 校验/权限/不存在等异常路径）；参考 `server/internal/cmd/example_integration_test.go`、`system_dict_stats_test.go`
+8. 更新 `docs/permissions.md`（新增权限码时）、`docs/architecture.md`（新增错误码/白名单时）、`CHANGELOG.md`
 
 ## 新增后端模块（以 example 为范本）
 
-1. 两份 DDL 同步加表（`CREATE TABLE IF NOT EXISTS`，字段 `snake_case`，含 `created_at` / `updated_at`，软删除加 `deleted_at`）
-2. `cd server && gf gen dao` 生成 `dao` / `entity` / `do`
-3. `server/api/<module>/v1/<entity>.go` 定义接口
-4. `gf gen ctrl` 生成骨架并在 `internal/controller/<module>/` 实现，模块导出 `NewV1()`
-5. `internal/logic/<module>/<entity>.go` 实现业务，`gf gen service`
-6. `internal/cmd/router.go` 的 `group.Bind(...)` 加一行（**唯一手工登记点**）
-7. 新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedSystem`），写菜单/按钮权限/字典；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）登记
-8. 补测试（logic 单测 + 集成用例）
-9. 前端页面：`views/<module>/<entity>/index.vue` + `api/<module>/<entity>.ts`；菜单 `component` = `/<module>/<entity>/index`
-10. 更新 `docs/database.md`、`docs/permissions.md`、`README.md` 功能清单、`CHANGELOG.md`
+`example` 模块是阶段 3 落地的完整参照：`server/api/example/v1/article.go` → `internal/controller/example/` → `internal/logic/example/article.go` → `internal/service/example.go`，种子在 `internal/bootstrap/seed/seed_example.go`，端到端测试在 `server/internal/cmd/example_integration_test.go`。
+
+1. **表结构**：`server/manifest/sql/{mysql,sqlite}.sql` 同步加表（`CREATE TABLE IF NOT EXISTS`，字段 `snake_case`，主键/唯一键/索引显式命名，含 `created_at` / `updated_at`，软删除加 `deleted_at`）；两份 DDL 位置和列定义保持一致
+2. **生成数据层**：`cd server && gf gen dao` 生成 `internal/dao`、`internal/model/entity`、`internal/model/do`（生成文件不手改）；`entity.ClExampleArticle` 等字段以实际生成结果为准
+3. **定义 API**：`server/api/example/v1/article.go` 写 Req/Res 与 `g.Meta`（完整相对路径、`method`、`tags`、`summary`，`Id` 用 `in:path`，列表分页用 `query`）；响应结构引用 `internal/model` 的 DTO（如 `model.ArticleItem`、`model.ArticleListResult`、`model.Empty`），DTO 在 `server/internal/model/article.go` 手写
+4. **生成接口与 controller 骨架**：`cd server && gf gen ctrl -m -y` 生成 `api/example/example.go`（接口 `IExampleV1`）与 `internal/controller/example/{example.go,example_new.go,example_v1_article.go}`；手写的 controller 文件前 40 行补「约定」头，方法只做转发：
+
+```go
+func (c *ControllerV1) ArticleList(ctx context.Context, req *v1.ArticleListReq) (res *v1.ArticleListRes, err error) {
+	return service.Article().List(ctx, req)
+}
+```
+
+5. **实现业务与注册 service**：新建 `internal/logic/example/article.go`（目录必须直接位于 `internal/logic` 下，不要再嵌套层级），写「约定」头，接收者命名为 `sArticle`，`init()` 中调用 `service.RegisterArticle(New())`；执行 `cd server && gf gen service` 生成 `internal/service/example.go`（`IArticle` 接口、`Article()` 访问器、`RegisterArticle()`）并维护 `internal/logic/logic.go`（空白导入所有 logic 包，不要手改）
+6. **登记路由**：`internal/cmd/router.go` 的 `group.Bind(...)` 加一行 `examplectl.NewV1()`（**全站唯一手工登记点**）；`router.go` 空白导入 `github.com/chang110/clavis/internal/logic`，确保 `init` 注册被执行。`g.Meta.path` 相对 `/api/v1`，不写 `/api/v1` 前缀
+7. **种子**：新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedExample`），写菜单/按钮权限/字典/示例数据；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）登记，依赖顺序由 `All` 顺序保证；种子必须幂等，唯一性判重考虑软删除行（如示例文章按 `title` + `Unscoped()` 判重）
+8. **测试**：补集成/逻辑测试；HTTP 集成测试复用 `server/internal/cmd` 中的 `startProductionTestServer`、`mustLogin`、`doSystemRequest` 等辅助，覆盖正常、参数校验、404/403、权限码与种子幂等
+9. **前端页面**（阶段 4）：`web/apps/web-ele/src/views/<module>/<entity>/index.vue` + `api/<module>/<entity>.ts`；菜单 `component` = `/<module>/<entity>/index`，或由模块 seed 写入
+10. **文档收口**：更新 `docs/database.md`、`docs/permissions.md`（若新增权限码）、`docs/architecture.md`（若改中间件/白名单/错误码）、`README.md` 功能清单、`CHANGELOG.md` 的 `Unreleased` 段
+
+### 示例文件清单（example 模块）
+
+| 文件 | 作用 | 生成/手写 |
+|---|---|---|
+| `server/api/example/example.go` | `IExampleV1` 接口 | `gf gen ctrl` 生成，不手改 |
+| `server/api/example/v1/article.go` | Req/Res 与 `g.Meta` 路由元数据 | 手写，写「约定」头 |
+| `server/internal/controller/example/example.go`、`example_new.go` | 控制器定义与 `NewV1()` | 生成骨架；补「约定」头 |
+| `server/internal/controller/example/example_v1_article.go` | 方法转发到 `service.Article()` | 手写，写「约定」头 |
+| `server/internal/logic/example/article.go` | 业务实现、`init` 注册 | 手写，写「约定」头 |
+| `server/internal/service/example.go`、`internal/logic/logic.go` | 服务接口与注册导入 | `gf gen service` 生成，不手改 |
+| `server/internal/model/article.go` | `ArticleItem`/`ArticleListResult` 等 DTO | 手写 |
+| `server/internal/bootstrap/seed/seed_example.go` | 示例文章种子 | 手写，写「约定」头 |
+
+### API 定义要点
+
+- 路径元数据示例：`g.Meta` + `path:"/example/articles/{id}" method:"get" tags:"ExampleArticle" summary:"文章详情"`；列表 `path:"/example/articles" method:"get"`，查询参数标注 `in:"query"`，路径参数 `in:"path"`
+- 中文校验消息直接写在标签中，如 `Title string json:"title" v:"required#请输入文章标题"`；`v:"required"` 对 `*int` 缺省同样生效
+- 更新类接口的可选保持字段用 `*int`（nil 表示保持）；必填状态字段用 `*int` + `v:"required#请选择状态"` 并在 logic 补 nil 校验，禁止用 `int` 零值代表缺省；用户名校验在 trim 后按 rune 3–32 位判断；内置角色（super_admin/admin/user）不可删除、不可修改 code，super_admin 不可禁用；内置管理员账号 admin 不可删除/禁用且必须保留 super_admin 绑定
+- 业务错误码：重复/冲突等业务错误用 `gcode.New(consts.CodeBusiness, ...)`（10000，HTTP 200）；参数/业务规则校验用 `consts.CodeInvalidParam`（40000）；资源不存在或已软删除用 `consts.CodeNotFound`（40400）；不要直接返回 GoFrame 内部错误码
+- 列表统一分页 `page`（默认 1）、`pageSize`（默认 20，最大 100，`model.NormalizePage`），响应 `{list,total,page,pageSize}`；新增/更新/详情返回 `*Item`，删除/状态切换返回 `model.Empty`（data `{}`）
+- 写库走 GoFrame ORM（`dao`/`g.DB()`/`g.Model()`，不写 MySQL 方言 SQL）；跨表写与种子使用 `g.DB().Transaction`；软删除写 `deleted_at`，更新/查询条件排除已软删除行
 
 ### router.go 结构（全站唯一路由/中间件注册处）
 
@@ -67,7 +98,9 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 
 - 中间件均为工厂函数，返回 `ghttp.HandlerFunc`；CORS/RequestLog/Response 必须全局挂载（覆盖未匹配路由、方法不允许与 panic 的统一响应），Auth/Permission 只挂在 `/api/v1` 分组
 - `RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；5xx 对外只返回通用文案，完整错误写日志
-- 阶段 2 尚无业务模块，`group.Bind` 留待阶段 3 接入 `auth`/`system`/`example`
+- Auth 校验令牌/黑名单后实时查询 `cl_user`（未软删且 `status=1`）与启用角色，Permission 使用实时角色判权而非 access token 的 `roles` claims；禁用/软删/角色变更立即生效
+- 公开接口（无需登录）在 `internal/middleware/auth.go` 的 `publicRoutes` 按 method + 完整路由模板登记；登录即可（不检查 `cl_api`）的接口在 `internal/middleware/permission.go` 的 `loginOnlyRoutes` 登记，当前为 `/auth/codes`、`/auth/logout`、`/user/info`、`/menu/all`、`/system/stats`、`/system/dicts/{typeCode}`；其余受保护接口未登记 `cl_api` 时默认返回 40300（fail-closed）
+- `POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不包装 JSON），同时轮换 refresh Cookie；其余接口统一 `{code, message, data}`
 
 ## 新增前端页面
 
@@ -82,18 +115,19 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 - [ ] 四件套齐全：`api`、`controller`、`logic`、`service`（数据表另有 `dao`/`entity`/`do`）
 - [ ] 新模块已在 `internal/cmd/router.go` 登记；新 API 无需改 router
 - [ ] 菜单/按钮权限已在 `seed_<module>.go` 定义（导出 `Seed<Module>(ctx)`）；新 seed 文件已在 `seed.go` 的 `All` 登记
-- [ ] `cl_api` 可由启动同步 / `POST /api/v1/system/apis/sync` 自动补齐（阶段 3 接入，不手工维护 API 种子）
+- [ ] `cl_api` 可由启动同步 / `POST /api/v1/system/apis/sync` 自动补齐（不手工维护 API 种子）
 - [ ] 两份 DDL 同步修改且幂等
 - [ ] `docs/permissions.md` 与 seed 中的权限码一致（CI `docs-check`）
 - [ ] 新增逻辑有测试
-- [ ] 关键文件已写/更新文件头「约定」注释
+- [ ] 关键文件（`api/*/v1/*.go`、`internal/controller/*/*.go`、`internal/logic/*/*.go`、`seed_*.go` 等）已写「约定」文件头
+- [ ] 生成文件（`internal/service`、`api/<module>/<module>.go`、`internal/dao`、`entity`、`do`）未手改
 - [ ] `CHANGELOG.md` 的 `Unreleased` 段已更新
 
 ## 单一事实来源
 
 | 信息 | 唯一来源 | 派生/自动同步 |
 |---|---|---|
-| 路由与中间件 | `internal/cmd/router.go` | API 记录自动同步到 `cl_api`（阶段 3 接入） |
+| 路由与中间件 | `internal/cmd/router.go` | API 记录自动同步到 `cl_api`，并补齐默认角色绑定 |
 | 菜单与权限码初始值 | `internal/bootstrap/seed/seed_<module>.go` | `db:init` 写入；`/auth/codes` 实时计算 |
 | 表结构 | `manifest/sql/{mysql,sqlite}.sql` | `gf gen dao` 生成 `dao/entity/do` |
 | 权限码文档 | `docs/permissions.md` | CI 校验与 seed 一致 |

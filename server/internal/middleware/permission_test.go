@@ -24,11 +24,11 @@ func setupPermissionDB(t *testing.T) context.Context {
 	if err != nil {
 		t.Fatalf("insert api: %v", err)
 	}
-	adminID, err := g.DB().Model("cl_role").Ctx(ctx).Data(g.Map{"code": "admin", "name": "管理员", "status": 1}).InsertAndGetId()
-	if err != nil {
-		t.Fatalf("insert admin role: %v", err)
+	adminRoleID, err := g.DB().Model("cl_role").Ctx(ctx).Where("code", consts.RoleAdmin).Value("id")
+	if err != nil || adminRoleID.Int64() == 0 {
+		t.Fatalf("find seeded admin role: %v", err)
 	}
-	if _, err := g.DB().Model("cl_role_api").Ctx(ctx).Data(g.Map{"role_id": adminID, "api_id": apiID}).Insert(); err != nil {
+	if _, err := g.DB().Model("cl_role_api").Ctx(ctx).Data(g.Map{"role_id": adminRoleID.Int64(), "api_id": apiID}).Insert(); err != nil {
 		t.Fatalf("bind admin api: %v", err)
 	}
 	disabledID, err := g.DB().Model("cl_role").Ctx(ctx).Data(g.Map{"code": "disabled", "name": "禁用角色", "status": 0}).InsertAndGetId()
@@ -51,12 +51,13 @@ func TestCheckPermission(t *testing.T) {
 		want   bool
 	}{
 		{"super_admin bypass", &model.ContextUser{Roles: []string{consts.RoleSuperAdmin}}, "GET", "/api/v1/system/users", true},
-		{"unregistered api only requires login", &model.ContextUser{Roles: []string{"admin"}}, "GET", "/api/v1/not-registered", true},
+		{"unregistered api denied by default", &model.ContextUser{Roles: []string{"admin"}}, "GET", "/api/v1/not-registered", false},
 		{"registered api bound role allowed", &model.ContextUser{Roles: []string{"admin"}}, "GET", "/api/v1/system/users", true},
 		{"registered api unbound role denied", &model.ContextUser{Roles: []string{"user"}}, "GET", "/api/v1/system/users", false},
 		{"registered api no roles denied", &model.ContextUser{}, "GET", "/api/v1/system/users", false},
 		{"registered api disabled role denied", &model.ContextUser{Roles: []string{"disabled"}}, "GET", "/api/v1/system/users", false},
-		{"other method not registered only requires login", &model.ContextUser{Roles: []string{"admin"}}, "POST", "/api/v1/system/users", true},
+		{"other method not registered denied by default", &model.ContextUser{Roles: []string{"admin"}}, "POST", "/api/v1/system/users", false},
+		{"loginOnly route allowed", &model.ContextUser{Roles: []string{"user"}}, "GET", "/api/v1/system/stats", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -68,5 +69,35 @@ func TestCheckPermission(t *testing.T) {
 				t.Fatalf("checkPermission = %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestIsLoginOnly(t *testing.T) {
+	allowed := []struct{ method, route string }{
+		{"GET", "/api/v1/auth/codes"},
+		{"POST", "/api/v1/auth/logout"},
+		{"GET", "/api/v1/user/info"},
+		{"GET", "/api/v1/menu/all"},
+		{"GET", "/api/v1/system/stats"},
+		{"GET", "/api/v1/system/dicts/{typeCode}"},
+	}
+	for _, c := range allowed {
+		if !isLoginOnly(c.method, c.route) {
+			t.Errorf("isLoginOnly(%q, %q) = false, want true", c.method, c.route)
+		}
+	}
+	denied := []struct{ method, route string }{
+		{"POST", "/api/v1/user/info"},
+		{"GET", "/api/v1/auth/logout"},
+		{"GET", "/api/v1/auth/login"},
+		{"POST", "/api/v1/auth/login"},
+		{"GET", "/api/v1/system/users"},
+		{"GET", "/api/v1/system/dicts/priority"},
+		{"", ""},
+	}
+	for _, c := range denied {
+		if isLoginOnly(c.method, c.route) {
+			t.Errorf("isLoginOnly(%q, %q) = true, want false", c.method, c.route)
+		}
 	}
 }

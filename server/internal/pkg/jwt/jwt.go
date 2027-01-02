@@ -93,6 +93,11 @@ func (m *Manager) generate(uid int64, username string, roles []string, typ strin
 	return jwtlib.NewWithClaims(jwtlib.SigningMethodHS256, claims).SignedString(m.secret)
 }
 
+// RefreshExpire 返回配置的 refresh token 有效期（供下发 Cookie 的 Max-Age 使用）。
+func (m *Manager) RefreshExpire() time.Duration {
+	return m.refreshExpire
+}
+
 // ParseAccessToken 校验并解析 access token。
 func (m *Manager) ParseAccessToken(tokenStr string) (*Claims, error) {
 	return m.parse(tokenStr, TokenTypeAccess)
@@ -101,6 +106,23 @@ func (m *Manager) ParseAccessToken(tokenStr string) (*Claims, error) {
 // ParseRefreshToken 校验并解析 refresh token。
 func (m *Manager) ParseRefreshToken(tokenStr string) (*Claims, error) {
 	return m.parse(tokenStr, TokenTypeRefresh)
+}
+
+// ConsumeRefreshToken 校验 refresh token 并原子消费其 jti（写入黑名单）；
+// 仅首次消费返回 true，用于防止刷新令牌并发重放。
+func (m *Manager) ConsumeRefreshToken(ctx context.Context, tokenStr string) (bool, error) {
+	claims, err := m.parse(tokenStr, TokenTypeRefresh)
+	if err != nil {
+		return false, err
+	}
+	if claims.ID == "" || claims.ExpiresAt == nil {
+		return false, nil
+	}
+	ttl := time.Until(claims.ExpiresAt.Time)
+	if ttl <= 0 {
+		return false, nil
+	}
+	return m.blacklist.Consume(ctx, claims.ID, ttl)
 }
 
 func (m *Manager) parse(tokenStr, expectedType string) (*Claims, error) {

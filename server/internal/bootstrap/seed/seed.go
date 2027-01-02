@@ -7,7 +7,7 @@
 //     禁止依赖固定自增 ID，父子关系用 name/code 查询得到真实 ID。
 //   - seed 只写业务初始数据（角色、菜单、按钮权限、字典、示例数据）；表结构在 manifest/sql；
 //     seed_<module>.go 中出现的权限码必须同步 docs/permissions.md。
-//   - 阶段 2 的 All 为空；阶段 3 起在 All 中登记模块种子。
+//   - 阶段 3 起在 All 中按模块顺序登记种子；新增模块种子时必须保证可重复执行。
 package seed
 
 import (
@@ -23,7 +23,10 @@ type Module struct {
 }
 
 // All 是有序的模块种子清单；db:init 按顺序执行，遇错停止。
-var All = []Module{}
+var All = []Module{
+	{Name: "system", Seed: SeedSystem},
+	{Name: "example", Seed: SeedExample},
+}
 
 // Run 依次执行 All 中的种子；任一失败立即返回并包装模块名。重复执行必须无副作用（各 seed 负责幂等）。
 func Run(ctx context.Context) error {

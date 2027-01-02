@@ -58,22 +58,6 @@ func (c *routerTestAPI) Protected(_ context.Context, _ *protectedReq) (*protecte
 	return &protectedRes{OK: true}, nil
 }
 
-type loginReq struct {
-	g.Meta `path:"/auth/login" method:"post"`
-}
-
-func (c *routerTestAPI) Login(_ context.Context, _ *loginReq) (*protectedRes, error) {
-	return &protectedRes{OK: true}, nil
-}
-
-type loginGetReq struct {
-	g.Meta `path:"/auth/login" method:"get"`
-}
-
-func (c *routerTestAPI) LoginGet(_ context.Context, _ *loginGetReq) (*protectedRes, error) {
-	return &protectedRes{OK: true}, nil
-}
-
 type panicReq struct {
 	g.Meta `path:"/probe/panic" method:"get"`
 }
@@ -96,7 +80,17 @@ type apiResponse struct {
 	Data    json.RawMessage `json:"data"`
 }
 
-func startRouterTestServer(t *testing.T) (baseURL, accessToken string) {
+func testServerConfig() *config.Config {
+	return &config.Config{
+		JWT: config.JWT{
+			Secret: "test-secret", AccessExpire: "15m", RefreshExpire: "1h",
+			CookieName: "clavis_refresh_token", CookieSecure: false,
+		},
+		CORS: config.CORS{AllowOrigins: "https://app.example"},
+	}
+}
+
+func startTestServer(t *testing.T, bind func(*ghttp.RouterGroup)) (baseURL string, tokens *jwt.Manager) {
 	t.Helper()
 	s := g.Server(guid.S())
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -109,22 +103,39 @@ func startRouterTestServer(t *testing.T) (baseURL, accessToken string) {
 	s.SetDumpRouterMap(false)
 	s.SetOpenApiPath("/api.json")
 	s.SetSwaggerPath("/swagger")
-	cfg := &config.Config{CORS: config.CORS{AllowOrigins: "https://app.example"}}
-	tokens, err := jwt.New("test-secret", time.Minute, time.Hour, jwt.NewMemoryBlacklist())
+	cfg := testServerConfig()
+	tokens, err = jwt.New(cfg.JWT.Secret, 15*time.Minute, time.Hour, jwt.NewMemoryBlacklist())
 	if err != nil {
 		t.Fatal(err)
 	}
-	registerRoutesWith(s, cfg, tokens, func(group *ghttp.RouterGroup) {
-		group.Bind(&routerTestAPI{})
-	})
-	accessToken, err = tokens.GenerateAccessToken(7, "alice", []string{"admin"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	registerRoutesWith(s, cfg, tokens, bind)
 	s.Start()
 	t.Cleanup(func() { s.Shutdown() })
 	waitListening(t, addr)
-	return "http://" + addr, accessToken
+	return "http://" + addr, tokens
+}
+
+func startProductionTestServer(t *testing.T) string {
+	t.Helper()
+	base, _ := startTestServer(t, nil)
+	return base
+}
+
+func startRouterTestServer(t *testing.T) (baseURL, accessToken string) {
+	t.Helper()
+	base, tokens := startTestServer(t, func(group *ghttp.RouterGroup) {
+		group.Bind(&routerTestAPI{})
+	})
+	var err error
+	adminID, err := g.DB().Model("cl_user").Where("username", "admin").Value("id")
+	if err != nil || adminID.Int64() == 0 {
+		t.Fatalf("find seeded admin: %v", err)
+	}
+	accessToken, err = tokens.GenerateAccessToken(adminID.Int64(), "admin", []string{"super_admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base, accessToken
 }
 
 func waitListening(t *testing.T, addr string) {
@@ -256,8 +267,10 @@ func TestRegisterRoutes(t *testing.T) {
 		}
 	})
 
-	t.Run("public route succeeds without token", func(t *testing.T) {
-		status, _, body := doRouterRequest(t, http.MethodPost, base+"/api/v1/auth/login", "", nil)
+	t.Run("public login route succeeds without token", func(t *testing.T) {
+		status, header, body := doRouterRequest(t, http.MethodPost, base+"/api/v1/auth/login", "{\"username\":\"admin\",\"password\":\"123456\"}", map[string]string{
+			"Content-Type": "application/json",
+		})
 		if status != http.StatusOK {
 			t.Fatalf("status = %d, body = %s", status, body)
 		}
@@ -265,10 +278,24 @@ func TestRegisterRoutes(t *testing.T) {
 		if res.Code != 0 {
 			t.Fatalf("unexpected response: %+v", res)
 		}
+		if header.Get("Set-Cookie") == "" {
+			t.Fatal("login did not set refresh cookie")
+		}
 	})
 
-	t.Run("public route allowlist matches method", func(t *testing.T) {
+	t.Run("wrong method on public login path matches no route", func(t *testing.T) {
 		status, _, body := doRouterRequest(t, http.MethodGet, base+"/api/v1/auth/login", "", nil)
+		if status != http.StatusNotFound {
+			t.Fatalf("status = %d, body = %s", status, body)
+		}
+		res := decodeRouterResponse(t, body)
+		if res.Code != 40400 {
+			t.Fatalf("unexpected response: %+v", res)
+		}
+	})
+
+	t.Run("public refresh route reaches handler without token", func(t *testing.T) {
+		status, _, body := doRouterRequest(t, http.MethodPost, base+"/api/v1/auth/refresh", "", nil)
 		if status != http.StatusUnauthorized {
 			t.Fatalf("status = %d, body = %s", status, body)
 		}

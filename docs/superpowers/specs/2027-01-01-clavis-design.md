@@ -132,7 +132,7 @@ clavis/
 ### 4.1 启动与配置
 
 - 入口：`main.go` → `internal/cmd`（`gcmd`），两个子命令：
-  - 默认 `main`：启动 HTTP 服务；启动时按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7）
+  - 默认 `main`：启动 HTTP 服务；启动时在路由绑定完成后、开始监听前按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7），未发现业务路由或同步失败则阻止启动
   - `db:init`：按当前数据库驱动的配置执行 `manifest/sql/<driver>.sql` 建表，再依次执行 `internal/bootstrap/seed` 中的模块种子（幂等，可重复执行）；失败时报错并非零退出（MySQL DDL 自动提交，无法整体回滚，修复后可幂等重跑）
 - 中间件链顺序：`CORS → RequestLog → Response → Auth → Permission`（`CORS/RequestLog/Response` 通过 `s.Use` 全局挂载，覆盖未匹配路由、方法不允许与 panic；`Auth/Permission` 只挂 `/api/v1` 路由分组；`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；中间件均为工厂函数返回 `ghttp.HandlerFunc`）
 - 配置 `manifest/config/config.yaml`：
@@ -201,18 +201,19 @@ app:
 ### 4.3 认证（JWT 双 token）
 
 - 登录 `POST /api/v1/auth/login`：校验 username + 密码（bcrypt），成功返回 `{accessToken}` 并下发 HttpOnly Cookie `clavis_refresh_token`（Path=`/api/v1/auth`，SameSite=Lax，`HttpOnly`，`Secure` 由配置控制，有效期 7 天）
-- access token：HS256，30 分钟，载荷 `{uid, username, roles[], jti, exp, iat}`，请求头 `Authorization: Bearer <token>`
-- `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 轮换（旧 refresh 加入黑名单）→ 返回新 access token 字符串；失败返回 HTTP 401
-- `POST /api/v1/auth/logout`：当前 refresh token 与 access token 加入黑名单，清 Cookie
+- access token：HS256，30 分钟，载荷 `{uid, username, roles[], jti, exp, iat}`，请求头 `Authorization: Bearer <token>`（`roles[]` 仅保留兼容/审计，授权以实时角色为准）
+- Auth 中间件在验证签名/有效期/类型/黑名单后，实时查询 `cl_user`（未软删且 `status=1`）并从 `cl_user_role` JOIN `cl_role(status=1)` 加载启用角色写入上下文；用户禁用/软删或角色变更立即生效
+- `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 原子消费旧 refresh jti（gcache 加锁 / Redis `SET NX EX`，并发重放仅一个成功）→ 轮换并返回新 access token 字符串；失败返回 HTTP 401
+- `POST /api/v1/auth/logout`：当前 refresh token 与 access token 加入黑名单，全部成功后清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
 - 黑名单（jti 集合）默认存本地 `gcache`；配置了 `redis.address` 时自动改用 Redis，重启不丢
-- 密码策略：bcrypt(cost=10)，最短 6 位；种子管理员 `admin / 123456`（README 提示首次登录后修改）
+- 密码策略：bcrypt(cost=10)，6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000`）；种子管理员 `admin / 123456`（README 提示首次登录后修改）
 - 令牌失效（401）时前端自动刷新并重放请求，刷新失败则登出（Vben 内置流程）
 
 ### 4.4 授权（RBAC）
 
 - 模型：`用户 --(多对多)--> 角色 --(多对多)--> 菜单(含按钮) / API`
-- 内置角色 `super_admin`：绕过所有权限判定，不可删除、不可修改 code、不可移除内置管理员账号的绑定
-- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径仅要求已登录；命中失败返回 `40300`
+- 内置角色 `super_admin`/`admin`/`user`：均不可删除、不可修改 code；`super_admin` 不可禁用，绕过所有权限判定（要求用户实时启用且绑定启用角色）；内置管理员账号 `admin` 不可删除、不可禁用，且不可移除其 `super_admin` 绑定
+- 权限中间件：按 `(HTTP method, 路由模板)` 匹配 `cl_api` 记录（模板取自处理器注册路由 `r.GetServeHandler().Handler.Router.Uri`，如 `/api/v1/system/users/{id}`，与 `cl_api.path` 存储形式一致）；取当前用户所有角色绑定的 API 集合，命中放行；未登记或未绑定任何 API 的受保护路径默认拒绝（`40300`，fail-closed），仅 `loginOnlyRoutes` 白名单与 `super_admin` 例外；命中失败返回 `40300`
 - 公开接口（无需登录）：`POST /auth/login`、`POST /auth/refresh`（`Auth` 按 HTTP 方法 + 完整路由模板匹配），以及不在 `/api/v1` 分组内的 `/api.json`、`/swagger`；其余 `/api/v1/**` 均需登录
 - 权限码：`cl_menu.permission`（按钮与菜单均可携带），`GET /auth/codes` 汇总当前用户所有可用菜单的 `permission` 去重返回 `string[]`
 - 前端按钮级控制：`v-access:code="'system:user:create'"`
@@ -243,14 +244,14 @@ app:
 | GET | `/system/users` | 分页列表（`page, pageSize, keyword, status, roleId`） |
 | GET | `/system/users/{id}` | 详情（含 roleIds） |
 | POST | `/system/users` | 新增（username/password/nickname/email/phone/status/remark/roleIds） |
-| PUT | `/system/users/{id}` | 更新（不含密码；可更新 roleIds） |
+| PUT | `/system/users/{id}` | 更新（不含密码；可更新 roleIds；不可禁用内置管理员） |
 | DELETE | `/system/users/{id}` | 删除（软删除；不可删除自己与内置管理员） |
 | PUT | `/system/users/{id}/password` | 重置密码 `{password}` |
-| PUT | `/system/users/{id}/status` | 启用/禁用 `{status}` |
+| PUT | `/system/users/{id}/status` | 启用/禁用 `{status}`（不可禁用内置管理员） |
 | GET | `/system/roles` | 分页列表（`page, pageSize, keyword, status`） |
 | GET | `/system/roles/{id}` | 详情 |
 | POST | `/system/roles` | 新增 |
-| PUT | `/system/roles/{id}` | 更新 |
+| PUT | `/system/roles/{id}` | 更新（内置角色不可改 code，`super_admin` 不可禁用） |
 | DELETE | `/system/roles/{id}` | 删除（内置角色不可删） |
 | GET | `/system/roles/{id}/menus` | 已绑定菜单 id 列表 |
 | PUT | `/system/roles/{id}/menus` | 覆盖绑定菜单 `{menuIds}` |
@@ -592,7 +593,7 @@ Clavis 的扩展以「**约定位置 + 自动注册 + 单一事实来源**」为
        return nil, service.User().BatchDisable(ctx, req.Ids)
    }
    ```
-3. **业务实现**（`internal/logic/system/user/`）：在对应 logic 文件新增方法，`gf gen service` 更新 `internal/service` 接口
+3. **业务实现**（`internal/logic/user/`）：在对应 logic 文件新增方法，`gf gen service` 更新 `internal/service` 接口
 4. **权限码**：优先复用已有权限码（如 `system:user:update`）；确需新权限码时，在 `internal/bootstrap/seed/seed_system.go` 的「用户管理」按钮节点下增加节点与 `permission`
 5. **API 记录**：无需手工处理——启动时 `app.syncApiOnStart` 自动补齐，或调 `POST /api/v1/system/apis/sync`
 6. **授权**：后台「角色管理 → 分配 API / 菜单」给目标角色勾选

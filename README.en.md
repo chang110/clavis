@@ -15,19 +15,24 @@ Clavis is an open-source admin framework: **GoFrame v2** backend + **Vue Vben Ad
 
 ## Quick Start
 
-> The backend `server/` provides the GoFrame foundation (`cd server && go run main.go db:init` initializes SQLite); the frontend `web/` lands in a later stage.
+> The backend `server/` now provides the GoFrame foundation and business modules (auth, user, role, menu, API, dictionary, stats, example articles, with idempotent seeds and a smoke script); the frontend `web/` lands in a later stage.
 
 ```bash
 # backend (default SQLite)
-cd server && go run main.go db:init && go run main.go
+cd server
+go run main.go db:init
+export GF_JWT_SECRET=$(openssl rand -hex 32)   # or set a >=32-byte secret in server/.env
+go run main.go
 
-# frontend
+# frontend (another terminal; lands in a later stage)
 cd web && pnpm install && pnpm dev:ele
 ```
 
 Backend at http://127.0.0.1:8000 (API prefix `/api/v1`), frontend at http://localhost:5777.
 
 Default account: `admin / 123456` (change it after first login).
+
+Smoke test: after initializing and starting the backend, run `bash server/hack/smoke.sh` (requires `curl` and `node` or `python3`).
 
 ## Documentation
 

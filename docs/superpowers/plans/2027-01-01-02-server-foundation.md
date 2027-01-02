@@ -29,7 +29,7 @@
 5. **JWT**：HS256；access/refresh 使用自定义 claim `typ`（`access` / `refresh`）区分，解析时校验类型、签名、过期、issuer；access payload `{uid, username, roles[], typ, iss, sub, jti, iat, exp}`。黑名单按 jti 存储，默认本地 `gcache`，配置 `redis.address` 时改用 Redis；`RevokeToken` 按剩余有效期设置 TTL。
 6. **种子框架签名冲突处理**：同一 `package seed` 下多个 `seed_<module>.go` 不能都导出 `Seed`。约定每个模块文件导出 `Seed<Module>(ctx)`（如 `SeedSystem`、`SeedExample`），在 `seed.All` 中登记 `{Name, Seed}`；同步更新 `docs/database.md`、`docs/extension.md` 的表述。
 7. **DDL 嵌入二进制**：`server/manifest/sql/embed.go`（包名 `sqlfs`）用 `//go:embed mysql.sql sqlite.sql` 嵌入 DDL，`db:init` 不依赖当前工作目录；驱动名由 `database.default.link` 的前缀判断（`mysql` / `sqlite`）。MySQL 的 DDL 会自动提交，失败无法整体回滚：返回错误、进程非零退出，修复后依靠幂等重跑。
-8. **权限判定**：以 token 中 `roles` 为准；`super_admin` 直接放行；按 `(method, route.Route)` 查 `cl_api`，未登记只要求登录；已登记则通过 `cl_role_api JOIN cl_role`（`cl_role.status=1` 且 `code IN roles`）判断，命中失败返回 40300。
+8. **权限判定**：以 token 中 `roles` 为准；`super_admin` 直接放行；按 `(method, route.Route)` 查 `cl_api`，未登记默认拒绝（fail-closed，40300），仅 `loginOnly` 白名单例外；已登记则通过 `cl_role_api JOIN cl_role`（`cl_role.status=1` 且 `code IN roles`）判断，命中失败返回 40300。
 9. **DDL 细节**：关系表（`cl_user_role` / `cl_role_menu` / `cl_role_api`）带 `created_at`；业务主表带 `created_at` / `updated_at`；`cl_user`、`cl_example_article` 带 `deleted_at`。`cl_api.group` 是 MySQL 保留字：MySQL 文件用反引号，SQLite 文件用双引号。
 10. **文档同提交**：每个 Task 的 commit 只包含该 Task 文件；Task 10 统一同步文档与声明，并在阶段 2 收尾时保证 `node scripts/check-docs.mjs` 通过（新增关键文件头必须在前 40 行含「约定」）。
 
@@ -2251,7 +2251,7 @@ func RequestLog() ghttp.HandlerFunc {
 ```go
 // 文件约定（详见 docs/architecture.md 的授权与 docs/extension.md）：
 //   - 职责：按 (HTTP method, 路由模板 r.GetCurrentRoute().Route) 匹配 cl_api，再按当前用户角色判定 cl_role_api。
-//   - 规则：super_admin 直接放行；cl_api 未登记的接口只要求登录；已登记则需角色绑定且 cl_role.status=1；失败返回 40300。
+//   - 规则：super_admin 直接放行；未登记 cl_api 的受保护接口默认拒绝（fail-closed，40300），仅 loginOnly 白名单例外；已登记则需角色绑定且 cl_role.status=1；失败返回 40300。
 //   - 数据访问：通过 GoFrame ORM 查询 cl_api / cl_role_api / cl_role；角色来自 access token 的 roles claims。
 //   - 禁止：不要在路由处理器里重复鉴权；新增模块的 API 由启动同步/接口同步写入 cl_api（阶段 3）。
 package middleware
@@ -2301,7 +2301,7 @@ func checkPermission(ctx context.Context, user *model.ContextUser, method, route
 		return false, err
 	}
 	if apiId.IsNil() || apiId.Int64() == 0 {
-		return true, nil // 未登记到 cl_api 的接口只要求已登录
+		return false, nil // 未登记到 cl_api 的受保护接口默认拒绝，仅 loginOnly 白名单放行
 	}
 	if len(user.Roles) == 0 {
 		return false, nil
@@ -2805,7 +2805,7 @@ Expected: `ci ok`（本机无 YAML 解析依赖；CI 上由 GitHub 解析）。
 - `db:init` 流程：由 `database.default.link` 前缀确定 mysql/sqlite → 执行嵌入的 DDL 全部语句 → `seed.Run` 按 `seed.All` 顺序执行（幂等）。
 - JWT：HS256；access payload 含 `uid, username, roles[], typ=access, iss=clavis, sub=uid, jti, iat, exp`；refresh 同理 `typ=refresh`、有效期 7 天；黑名单 jti 默认 gcache、`redis.address` 非空用 Redis；Auth 检查黑名单；未认证统一 40100/HTTP 401。
 - 响应：`{code,message,data}`；错误码→HTTP 状态由 `consts.HTTPStatus` 映射（0→200、40000+→400、40100→401、40300→403、40400→404、50000→500、1xxxx→200 业务错误）；`/api/v1/auth/refresh` 直接写纯字符串响应，跳过包装。
-- 权限：`cl_api` 按 `(method, route.Route)` 匹配；`super_admin` 放行；未登记接口只需登录；已登记按 `cl_role_api JOIN cl_role`（status=1、code in roles）判断；失败 40300/HTTP 403。
+- 权限：`cl_api` 按 `(method, route.Route)` 匹配；`super_admin` 放行；未登记受保护接口默认拒绝（fail-closed，40300），仅 loginOnly 白名单例外；已登记按 `cl_role_api JOIN cl_role`（status=1、code in roles）判断；失败 40300/HTTP 403。
 
 - [ ] **Step 2: 更新 `docs/configuration.md`**
 

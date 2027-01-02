@@ -36,19 +36,24 @@ clavis/
 
 ## 快速开始
 
-> 后端 `server/` 已提供 GoFrame 后端底座（`cd server && go run main.go db:init` 可初始化 SQLite）；前端 `web/` 将在后续阶段落地。
+> 后端 `server/` 已完成 GoFrame 底座与业务模块（认证、用户、角色、菜单、API、字典、统计、示例文章，含幂等种子与冒烟脚本）；前端 `web/` 将在后续阶段落地。
 
 ```bash
 # 后端初始化数据库（默认 SQLite）并启动
-cd server && go run main.go db:init && go run main.go
+cd server
+go run main.go db:init
+export GF_JWT_SECRET=$(openssl rand -hex 32)   # 或在 server/.env 中设置至少 32 字节密钥
+go run main.go
 
-# 前端开发（另一个终端）
+# 前端开发（另一个终端；web/ 后续阶段落地）
 cd web && pnpm install && pnpm dev:ele
 ```
 
 后端地址 http://127.0.0.1:8000（接口前缀 `/api/v1`），前端 http://localhost:5777。
 
 默认管理员：`admin / 123456`（首次登录后请修改）。
+
+冒烟测试：初始化并启动后端后执行 `bash server/hack/smoke.sh`（依赖 `curl` 与 `node` 或 `python3`）。
 
 ## 文档
 

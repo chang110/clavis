@@ -24,3 +24,12 @@ func TestHTTPStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestCodeBusiness(t *testing.T) {
+	if CodeBusiness.Code() != 10000 {
+		t.Fatalf("CodeBusiness.Code() = %d, want 10000", CodeBusiness.Code())
+	}
+	if got := HTTPStatus(CodeBusiness.Code()); got != http.StatusOK {
+		t.Fatalf("HTTPStatus(CodeBusiness.Code()) = %d, want 200", got)
+	}
+}

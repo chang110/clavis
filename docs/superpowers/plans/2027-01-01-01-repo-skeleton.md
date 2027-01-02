@@ -930,7 +930,7 @@ erDiagram
 
 - 用户 ──(多对多)── 角色 ──(多对多)── 菜单（含按钮）与 API
 - 内置超级管理员角色 `super_admin`：绕过权限判定，不可删除、不可改 `code`，内置管理员账号不可移除该角色
-- 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径只要求已登录；未命中返回 `40300`（HTTP 403）
+- 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取用户所有角色绑定的 API 集合，命中放行；未登记或未绑定任何 API 的受保护路径默认拒绝（`40300`，fail-closed），仅 loginOnly 白名单与 `super_admin` 例外；未命中返回 `40300`（HTTP 403）
 - 按钮权限：`GET /auth/codes` 返回当前用户所有菜单节点的 `permission`（去重），前端用 `v-access:code` 控制按钮显示
 
 ## 权限码规范
