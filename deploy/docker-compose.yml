@@ -53,7 +53,9 @@ services:
       GF_REDIS_ADDRESS: ${GF_REDIS_ADDRESS:-}
       GF_CORS_ALLOWORIGINS: ${GF_CORS_ALLOWORIGINS:-http://localhost:5777,http://127.0.0.1:5777}
       TZ: ${TZ:-Asia/Shanghai}
-    command: ["sh", "-c", "/app/clavis db:init && exec /app/clavis"]
+    # 镜像 ENTRYPOINT 为 /app/clavis，这里覆盖为 sh -c 以便先执行幂等 db:init，失败则退出容器
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["/app/clavis db:init && exec /app/clavis"]
     depends_on:
       mysql:
         condition: service_healthy
@@ -61,7 +63,7 @@ services:
         condition: service_healthy
         required: false
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8000/api.json || exit 1"]
+      test: ["CMD-SHELL", "wget -Y off -q -O /dev/null http://127.0.0.1:8000/api.json || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 12
@@ -78,7 +80,7 @@ services:
       server:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      test: ["CMD-SHELL", "wget -Y off -q -O /dev/null http://127.0.0.1/ || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 6

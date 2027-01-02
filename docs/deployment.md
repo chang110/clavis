@@ -91,7 +91,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile red
 ## 生产 HTTPS 与 Nginx 反代
 
 - Compose 中的 `web` 容器在内部监听 80，宿主机映射 `${HTTP_PORT}`；生产建议在外层负载均衡或反向代理终止 TLS 后转发到 `web`，或在 `web` 前加 TLS 证书挂载；TLS 终止后浏览器使用 HTTPS，必须设置 `GF_JWT_COOKIESECURE=true`，否则刷新 Cookie 会因 `Secure` 标志缺失/不匹配导致登录态异常。
-- `deploy/nginx.conf` 中 `location /api/` 将 `/api/...` 原样转发到 `http://server:8000`（不带尾斜杠，保留 `/api/v1/auth` 路径以匹配刷新 Cookie 的 `Path`）；`/` 与前端路由回退到 `index.html`，`index.html` 不缓存，带 hash 的静态资源缓存 7 天。
+- `deploy/nginx.conf` 中 `location /api/` 通过 `resolver 127.0.0.11 valid=10s ipv6=off;` 与变量 `set $api_upstream http://server:8000;` 在请求时解析上游（Docker 内置 DNS），并用 `proxy_pass $api_upstream;` 原样转发 `/api/...`（不带尾斜杠，保留 `/api/v1/auth` 路径以匹配刷新 Cookie 的 `Path`）；`/` 与前端路由回退到 `index.html`，`index.html` 不缓存，带 hash 的静态资源缓存 7 天。这样 `server` 容器重建换 IP 后无需重启 `web` 也不会 502。
 - `/api.json` 与 `/swagger` 在 Nginx 中显式返回 404，不对外暴露；生产不要额外反代这两个路径。
 - `mysql` 与 `server` 端口不对宿主机暴露；若需从外网访问数据库，请使用独立安全的运维通道，不要直接发布 `3306`。
 - 若改用独立域名/跨域部署前端，在后端 `GF_CORS_ALLOWORIGINS` 显式列出实际前端来源（逗号分隔）；带 Cookie 时不能使用 `*`。
@@ -145,6 +145,9 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T mysql
 - **登录后接口 403**：普通用户角色需要绑定对应 API 与菜单权限；`admin` 具备全部 API/菜单，已登记 API 之外的未登记路由默认拒绝（fail-closed）。
 - **宿主机端口被占用**：修改 `deploy/.env` 的 `HTTP_PORT` 后重启 `web`；本地开发端口 `8000` 被占用时可用 `GF_SERVER_ADDRESS=127.0.0.1:18000` 临时覆盖（见 [development.md](./development.md)）。
 - **拉取镜像或构建依赖缓慢**：配置 Docker/构建代理或预拉取基础镜像；确认镜像版本与 `deploy/` 模板一致。
+- **构建时报 `docker-image://docker.io/docker/dockerfile:1` 超时**：模板 Dockerfile 已移除未使用的 `# syntax` 指令，不再拉取外部 dockerfile frontend；若仍失败，检查基础镜像拉取与网络/代理配置。
+- **server 容器重建后经 Nginx 访问接口 502**：Nginx 若使用静态 `proxy_pass http://server:8000` 会在启动时缓存旧容器 IP；本模板已通过 `resolver 127.0.0.11` 与 `$api_upstream` 变量动态解析，修改反代配置时不要改回静态上游，否则需重启 `web`。
+- **容器健康检查或反向代理异常**：健康检查使用 `wget -Y off` 绕过容器环境注入的 `HTTP_PROXY`；若自定义健康检查命令，确保访问 `127.0.0.1` 时不走代理。
 
 ## 安全检查清单
 

@@ -451,7 +451,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 > 阶段 4 已落地：Vben 裁剪为 `web-ele`、偏好/环境/代理、API 层、8 个页面与 Playwright 浏览器冒烟均已完成；`web` CI job（pnpm 10.33.4）与 `web/LICENSE` 许可证校验已启用；生产构建安全基线（移除统计脚本、运行时配置注入与 SecureLS）、删除上游演示路由/About/Profile、角色菜单只读叶子回显与 Node/pnpm 版本文档口径已同步校验；菜单标题当前取 `cl_menu.name` 为已知限制。
 > 阶段 5 已落地：设计 §6.4 第 5 步只读角色场景由 `TestAcceptanceReadonlyRole` 自动化覆盖（含 `homePath=/system/user` 断言）；文档按实现校对（配置行为标题、只读角色菜单/权限码说明、开发测试说明与路线图进度），`CHANGELOG.md` 的 `Unreleased` 整理阶段 5 条目（0.1.0 正式发布与部署模板留阶段 6）；真实 `db:init` 两次幂等、`smoke.sh` 与浏览器验收（管理员全页面 + 只读角色只读菜单/403）通过；验收缺陷已修复：`user/info.homePath` 动态取首个可访问页面路径、用户页无 `system:role:list` 不请求角色列表；记录见 `docs/superpowers/plans/2027-01-02-05-acceptance.md`。
-> 阶段 6 已落地：新增 `deploy/` Docker Compose 模板（MySQL 8 + 可选 Redis + server + Nginx web）、`Dockerfile.server`/`Dockerfile.web`、`.env.example` 与 `scripts/check-deploy.mjs`（`make deploy-check` 接入 CI `docs-check`）；`docs/deployment.md` 按实况重写，README/CONTRIBUTING/开发/配置/路线图/设计说明完成 0.1.0 定稿，`CHANGELOG.md` 归档 `0.1.0`（2027-01-02）；容器实栈与干净克隆走查结果记录在阶段 6 计划。
+> 阶段 6 已落地：新增 `deploy/` Docker Compose 模板（MySQL 8 + 可选 Redis + server + Nginx web）、`Dockerfile.server`/`Dockerfile.web`、`.env.example` 与 `scripts/check-deploy.mjs`（`make deploy-check` 接入 CI `docs-check`）；`docs/deployment.md` 按实况重写，README/CONTRIBUTING/开发/配置/路线图/设计说明完成 0.1.0 定稿，`CHANGELOG.md` 归档 `0.1.0`（2027-01-02）；容器实栈与干净克隆走查通过（结果记录在阶段 6 计划），走查修复 Compose 入口/健康检查代理、Nginx 动态解析上游与 Dockerfile 外部 syntax 依赖，并同步部署文档与部署校验脚本。
 
 ## 8. 关键决策记录
 

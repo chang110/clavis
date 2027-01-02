@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- 阶段 6 部署走查修复：修正 Compose 入口（`entrypoint: ["/bin/sh", "-c"]` + `command` 串行执行 `db:init` 与主进程）及 server/web healthcheck（wget `-Y off` 避免容器代理使 127.0.0.1 健康检查返回 404）；Nginx 改用 Docker DNS 动态解析上游避免 server 容器重建后 502；移除 Dockerfile 未使用的 `# syntax` 指令避免拉取外部 dockerfile frontend 失败；同步 `scripts/check-deploy.mjs` 断言与部署文档
 - 统一响应中间件修复框架错误、panic 与未匹配路由路径：错误优先于已写缓冲，框架错误归一化为 40000/40400/50000，5xx 对外仅返回通用文案并记录完整错误；CORS/RequestLog/Response 改为全局中间件以覆盖未匹配路由与方法不匹配；移除对 Redis 适配器的隐式依赖并补充黑名单 Redis 客户端测试
 - 处理 PR 评审：CORS 默认改为显式本地来源，仅显式来源发送 credentials（`*` 不再允许 credentials）；错误响应 `data` 恒为 `null`；已写缓冲的非 200 响应同样归一化并脱敏；Auth 免登录白名单按 HTTP 方法 + 路由模板匹配；Redis 黑名单 TTL 向上取整且至少 1 秒；同步架构/配置/部署/后端文档与设计示例并补充对应测试
 - 处理第二轮 PR 评审：`jwt.secret` 改为必填且至少 32 字节，拒绝空值、公开占位值与过短密钥（`config.yaml` 默认留空，同步配置/开发/部署文档与设计说明）；计划中的 Response/Auth/CORS 示例与最终实现对齐，避免重新引入错误数据泄露、公开路由绕过与不安全 CORS 默认值
