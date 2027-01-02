@@ -33,7 +33,8 @@
     "sort": "Sort",
     "updateSuccess": "Updated successfully",
     "createSuccess": "Created successfully",
-    "deleteSuccess": "Deleted successfully"
+    "deleteSuccess": "Deleted successfully",
+    "keyword": "Keyword"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -148,7 +149,10 @@
       "affixTab": "Pinned Tab",
       "affixTabTrue": "Pinned",
       "affixTabFalse": "Not pinned",
-      "deleteConfirm": "Delete menu \"{name}\"?"
+      "deleteConfirm": "Delete menu \"{name}\"?",
+      "columnTitle": "Title",
+      "columnComponent": "Page Component",
+      "modify": "Edit"
     },
     "api": {
       "searchPlaceholder": "Search API name / path",

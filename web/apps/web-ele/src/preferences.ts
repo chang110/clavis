@@ -23,7 +23,4 @@ export const overridesPreferences = defineOverridesPreferences({
   logo: {
     source: '/clavis-logo.svg',
   },
-  theme: {
-    mode: 'light',
-  },
 });

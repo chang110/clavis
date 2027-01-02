@@ -21,11 +21,13 @@
 
 ## Clavis 修改清单
 
-- `apps/web-ele/src/preferences.ts`：覆盖应用名 `Clavis`、`accessMode: backend`、`enableRefreshToken: true`、首页 `/dashboard/index` 等偏好
+- `apps/web-ele/src/preferences.ts`：覆盖应用名 `Clavis`、`accessMode: backend`、`enableRefreshToken: true`、首页 `/dashboard/index` 等偏好；不覆盖 `theme.mode`，默认跟随 Vben 深色主题
+- `apps/web-ele/src/adapter/vxe-table.ts`：新增 Element Plus 渲染器 `CellTag`（标签）、`CellSwitch`（状态开关）、`CellOperation`（行操作按钮组）
+- `apps/web-ele/src/views/`：管理页采用 Vben `Page` + `useVbenVxeGrid` + `useVbenDrawer` + `useVbenForm`，页面拆分为 `index.vue` + `data.ts` + `modules/*.vue`（用户/角色/菜单/接口/字典/文章）；首页为欢迎卡片 + 统计卡片
 - `apps/web-ele/.env.development` / `.env.production`：应用标题 `Clavis` 与命名空间 `clavis-web-ele` 在两处均显式声明；接口前缀 `/api/v1`，关闭 mock（`.env` 被 `.gitignore` 忽略，仅用于本机覆盖）
 - `apps/web-ele/vite.config.ts`：开发代理 `/api` 转发到后端 `http://127.0.0.1:8000` 并保留前缀
 - `apps/web-ele/src/api/core/auth.ts`：适配后端刷新令牌返回纯字符串，登录/刷新/登出请求启用 `withCredentials: true`；新增 `src/api/system/*`、`src/api/example/article.ts` 业务接口
-- `apps/web-ele/src/views/`：登录页、首页、用户、角色、菜单、接口、字典、文章页面
+- `apps/web-ele/src/views/`：登录页、首页、用户、角色、菜单、接口、字典、文章页面（管理页与首页实现见上）
 - 安全清理：移除生产 HTML 第三方统计脚本、运行时配置注入（extraAppConfig / `_app.config.js`）与 `SecureLS`（Pinia 持久化改用 `localStorage`）；登录页与布局删除上游模板/演示通知/品牌链接/个人中心入口；`pnpm-workspace.yaml` 与 lockfile 清理已删除应用和依赖残留
 - 国际化：新增 `apps/web-ele/src/locales/langs/{zh-CN,en-US}/{menu,page}.json`，页面/布局/表头/按钮/弹窗/校验/提示使用 `$t(...)`；`api/core/menu.ts` 的 `MENU_TITLE_KEYS` 本地化内置菜单标题（自定义菜单显示原名）；修正 `packages/@core/preferences/src/preferences.ts` 初始化合并顺序（显式 overrides > 本地缓存 > 默认值）使语言/主题等偏好在刷新与直达 URL 后保留
 - 同步更新根文档、`CHANGELOG.md`、`docs/frontend.md` 与 CI

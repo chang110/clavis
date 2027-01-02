@@ -50,7 +50,7 @@ func (c *ControllerV1) ArticleList(ctx context.Context, req *v1.ArticleListReq) 
 7. **种子**：新建 `internal/bootstrap/seed/seed_<module>.go`，导出 `Seed<Module>(ctx)`（如 `SeedExample`），写菜单/按钮权限/字典/示例数据；在 `internal/bootstrap/seed/seed.go` 的 `All` 有序清单（`[]seed.Module{{Name, Seed}}`）登记，依赖顺序由 `All` 顺序保证；种子必须幂等，唯一性判重考虑软删除行（如示例文章按 `title` + `Unscoped()` 判重）
 8. **测试**：补集成/逻辑测试；HTTP 集成测试复用 `server/internal/cmd` 中的 `startProductionTestServer`、`mustLogin`、`doSystemRequest` 等辅助，覆盖正常、参数校验、404/403、权限码与种子幂等
 9. **前端页面**：按现状新增页面与 API，并以 `system/user`、`example/article` 为范本：
-   - 页面 `web/apps/web-ele/src/views/<module>/<entity>/index.vue`，文件前 40 行写「约定」头，`defineOptions({ name: '<Module><Entity>' })`，按钮权限用 `v-access:code`（如 `views/system/user/index.vue`）
+   - 页面目录 `web/apps/web-ele/src/views/<module>/<entity>/`：`index.vue`（`Page` + `useVbenVxeGrid` + 抽屉挂载与联动逻辑，文件前 40 行写「约定」头，`defineOptions({ name: '<Module><Entity>' })`）、`data.ts`（搜索/表单 schema 与列定义，操作列按权限码控制显示）、`modules/*.vue`（`useVbenDrawer` + `useVbenForm` 抽屉表单）；按钮权限用 `v-access:code`
    - API `web/apps/web-ele/src/api/<module>/<entity>.ts`，文件前 40 行写「约定」头，类型放文件内 `namespace`（如 `api/system/user.ts`、`api/example/article.ts`）
    - 菜单在后台「菜单管理」新增（类型 `menu`，`component` = `/<module>/<entity>/index`，`name` 唯一），或由模块 seed 写入；前端路由由 `/menu/all` 动态下发，`router/access.ts` 通过 `import.meta.glob('../views/**/*.vue')` 自动收录视图，无需手改前端路由表
    - 修改后执行 `cd web && npx -y pnpm@10.33.4 check:type && npx -y pnpm@10.33.4 build:ele`，涉及权限码时同步 `docs/permissions.md`
@@ -108,7 +108,7 @@ s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 
 ## 新增前端页面
 
-1. 页面：`web/apps/web-ele/src/views/<module>/<page>/index.vue`，文件前 40 行写「约定」头（职责/该改哪里/禁止事项/相关文档），参考 `views/system/user/index.vue`（列表+对话框+启停用/重置密码）与 `views/example/article/index.vue`（字典选项映射）
+1. 页面：`web/apps/web-ele/src/views/<module>/<page>/`，`index.vue` 文件前 40 行写「约定」头（职责/该改哪里/禁止事项/相关文档），采用 Vben `Page` + `useVbenVxeGrid`（搜索/工具栏/分页）+ `useVbenDrawer` + `useVbenForm` 抽屉；搜索/表单 schema 与列定义放 `data.ts`，抽屉表单放 `modules/*.vue`；参考 `views/system/user/`（搜索/状态开关/重置密码抽屉）与 `views/example/article/`（字典选项映射）
 2. API：`web/apps/web-ele/src/api/<module>/<page>.ts`，写「约定」头，类型用 `namespace`，参考 `api/system/user.ts`、`api/example/article.ts`；请求统一走 `requestClient`（自动解包 `data`），认证/刷新/登出在 `api/core/`
 3. 菜单：后台菜单管理新增（类型 `menu`，`component` = `/<module>/<page>/index`，`name` 唯一），或在模块 seed 声明
 4. 按钮权限：`v-access:code="'<module>:<page>:create'"`（权限码须先在菜单/按钮节点定义并同步 `docs/permissions.md`）

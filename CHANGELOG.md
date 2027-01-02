@@ -6,7 +6,12 @@
 
 ### Added
 
+- 前端页面统一复刻 Vben 官方演示站风格：用户/角色/菜单/接口/字典/文章页改为 `Page` + `useVbenVxeGrid`（搜索表单/工具栏/分页/列设置/全屏/刷新）+ `useVbenDrawer` + `useVbenForm` 抽屉，页面拆分为 `index.vue` + `data.ts` + `modules/*.vue`；首页改为欢迎卡片 + 统计卡片；`adapter/vxe-table.ts` 新增 `CellTag` / `CellSwitch` / `CellOperation` 渲染器；`page.json` 补充通用关键词、列标题、修改、新增下级等文案
 - 前端完整国际化：新增中英文语言包 `menu.json` / `page.json`（`web/apps/web-ele/src/locales/langs/{zh-CN,en-US}/`），登录页、布局、首页、用户/角色/菜单/接口/字典/文章页面的表头、按钮、弹窗、表单校验、占位与提示统一使用 `$t(...)`；内置菜单标题通过 `MENU_TITLE_KEYS` 随语言切换（侧边栏、面包屑、角色菜单树一致），自定义菜单保留原名称
+
+### Changed
+
+- 默认主题改为跟随 Vben 默认深色（`preferences.ts` 不再覆盖 `theme.mode`，与官方演示站一致），顶栏明暗主题切换仍通过偏好持久化
 
 ### Fixed
 

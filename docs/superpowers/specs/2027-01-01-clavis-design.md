@@ -364,7 +364,7 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 
 ### 5.1 配置改动
 
-- `src/preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`theme.mode: 'light'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'`/`enable: false`
+- `src/preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'`/`enable: false`；不覆盖 `theme.mode`，默认跟随 Vben 默认深色主题（与官方演示站一致），顶栏切换主题通过偏好持久化
 - `.env.development`：`VITE_GLOB_API_URL=/api/v1`、`VITE_NITRO_MOCK=false`
 - `.env.production`：`VITE_GLOB_API_URL=/api/v1`
 - Vite dev 代理：`/api` → `http://127.0.0.1:8000`（保留路径前缀，后端路由即 `/api/v1/...`）
@@ -385,15 +385,15 @@ MySQL 与 SQLite 各维护一份建表脚本 `manifest/sql/mysql.sql`、`manifes
 | 页面 | 路径 | 功能 |
 |---|---|---|
 | 登录 | `/auth/login`（Vben 内置） | 账号密码登录；隐藏二维码/注册/手机登录入口 |
-| 首页 | `/dashboard/index` | 概览页：统计卡片（用户数/角色数/菜单数/API 数/文章数，数据来自 `GET /system/stats`）+ 欢迎信息 |
-| 用户管理 | `/system/user` | 搜索（关键字/状态）、表格分页、新增/编辑对话框、重置密码、启用禁用、分配角色（表单内多选）、删除 |
-| 角色管理 | `/system/role` | 列表 + 新增/编辑、分配菜单权限（树形勾选）、分配 API 权限（表格多选）、删除 |
-| 菜单管理 | `/system/menu` | 树形表格、新增/编辑（目录/菜单/按钮类型切换，字段联动显隐）、删除 |
-| 接口管理 | `/system/api` | 列表 + 搜索、新增/编辑、删除、一键同步 |
-| 字典管理 | `/system/dict` | 左侧字典类型 + 右侧字典数据联动，增删改 |
-| 文章管理 | `/example/article` | 列表 + 搜索、新增/编辑、删除 |
+| 首页 | `/dashboard/index` | 欢迎卡片（头像/欢迎语/星期与日期）+ 统计卡片（用户数/角色数/菜单数/API 数/文章数，数据来自 `GET /system/stats`） |
+| 用户管理 | `/system/user` | VxeGrid 搜索（关键字/状态）与分页、新增/编辑抽屉（角色多选）、重置密码抽屉、状态开关、删除 |
+| 角色管理 | `/system/role` | VxeGrid 列表 + 新增/编辑抽屉、分配菜单权限（树形勾选）、分配 API 权限（表格多选）、删除（内置角色不可删） |
+| 菜单管理 | `/system/menu` | VxeGrid 树形表格、新增/编辑抽屉（目录/菜单/按钮类型切换，字段联动显隐）、新增子节点、删除 |
+| 接口管理 | `/system/api` | VxeGrid 搜索与分页 + 新增/编辑抽屉、删除、一键同步 |
+| 字典管理 | `/system/dict` | 左侧字典类型 VxeGrid + 右侧字典数据 VxeGrid 联动（`cellClick` 切换），类型/数据抽屉增删改 |
+| 文章管理 | `/example/article` | VxeGrid 列表 + 分类筛选（字典 `article_category`）、新增/编辑抽屉、删除 |
 
-- 所有页面使用 Element Plus + Vben 表格/表单习惯；按钮使用 `v-access:code` 控制
+- 所有页面使用 Vben 官方演示站风格：`Page` + `useVbenVxeGrid`（搜索表单/工具栏/分页/列设置）+ `useVbenDrawer` + `useVbenForm` 抽屉，页面拆分为 `index.vue` + `data.ts` + `modules/*.vue`；按钮使用 `v-access:code` 控制；`adapter/vxe-table.ts` 提供 `CellTag`/`CellSwitch`/`CellOperation` 渲染器，表格交互事件（如字典 `cellClick`）放在 `useVbenVxeGrid` 顶层 `gridEvents`
 - 请求失败提示直接使用后端 `message`
 - 用户信息菜单区展示昵称/头像，支持退出登录；`logoutApi` 使用 `baseRequestClient` 并附带 `Authorization: Bearer <access>`
 - 落地说明（阶段 4）：以上 8 个页面及首页/登录页均已落地；角色分配菜单/接口后端分别返回 `{menuIds}` / `{apiIds}`，前端按包装对象解包；按钮权限码见 `docs/frontend.md`（共 27 个与种子一致）；内置菜单/面包屑标题通过 `MENU_TITLE_KEYS` 本地化为 `menu.*`（中英文切换），自定义菜单显示 `cl_menu.name` 原值，菜单模型暂无多语言标题字段

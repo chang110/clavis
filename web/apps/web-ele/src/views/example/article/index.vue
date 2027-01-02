@@ -1,114 +1,83 @@
 <!-- 约定
-职责：示例文章管理页面，支持按标题/分类/状态筛选、分页、文章增删改。
-该改哪里：修改页面交互或表单字段时编辑本文件；接口在 src/api/example/article.ts，分类选项来自字典 article_category。
+职责：示例文章管理页面（Vben 风格）：VxeGrid 搜索/分页表格 + 工具栏 + 抽屉表单。
+该改哪里：修改文章列表行为或操作回调时编辑本文件；列定义与表单 Schema 在 data.ts，抽屉在 modules/。
 禁止事项：不要在前端绕过后端校验；不要恢复 mock 数据；更新文章必须提交 0/1 状态；权限码须与 docs/permissions.md 一致。
 相关文档：docs/frontend.md、docs/permissions.md、docs/extension.md、AGENTS.md
 -->
 <script lang="ts" setup>
-import type { FormInstance, FormRules } from 'element-plus';
-
-import type { DictApi } from '#/api/system/dict';
+import type {
+  OnActionClickParams,
+  VxeTableGridOptions,
+} from '#/adapter/vxe-table';
 import type { ArticleApi } from '#/api/example/article';
+import type { DictApi } from '#/api/system/dict';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { ref } from 'vue';
 
+import { Page, useVbenDrawer } from '@vben/common-ui';
+import { Plus } from '@vben/icons';
+import { $t } from '@vben/locales';
+
+import { ElButton, ElMessage, ElMessageBox } from 'element-plus';
+
+import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
-  ElButton,
-  ElCard,
-  ElDialog,
-  ElForm,
-  ElFormItem,
-  ElInput,
-  ElMessageBox,
-  ElOption,
-  ElPagination,
-  ElSelect,
-  ElSwitch,
-  ElTable,
-  ElTableColumn,
-  ElTag,
-} from 'element-plus';
-
-import { getDictByTypeApi } from '#/api/system/dict';
-import {
-  createArticleApi,
   deleteArticleApi,
   getArticleApi,
   getArticleListApi,
-  updateArticleApi,
 } from '#/api/example/article';
-import { $t } from '#/locales';
+import { getDictByTypeApi } from '#/api/system/dict';
 
-interface ArticleForm {
-  author: string;
-  category: string;
-  content: string;
-  status: number;
-  title: string;
-}
+import { useColumns, useGridFormSchema } from './data';
+import Form from './modules/form.vue';
 
 defineOptions({ name: 'ExampleArticle' });
 
-const loading = ref(false);
-const articles = ref<ArticleApi.ArticleItem[]>([]);
-const total = ref(0);
 const categories = ref<DictApi.DictDataItem[]>([]);
 
-const query = reactive<{
-  category: string | undefined;
-  keyword: string;
-  page: number;
-  pageSize: number;
-  status: number | undefined;
-}>({
-  category: undefined,
-  keyword: '',
-  page: 1,
-  pageSize: 20,
-  status: undefined,
+const [FormDrawer, formDrawerApi] = useVbenDrawer({
+  connectedComponent: Form,
+  destroyOnClose: true,
 });
 
-function emptyForm(): ArticleForm {
-  return { author: '', category: '', content: '', status: 1, title: '' };
-}
-
-const dialogVisible = ref(false);
-const isEdit = ref(false);
-const editId = ref(0);
-const submitting = ref(false);
-const formRef = ref<FormInstance>();
-const form = reactive<ArticleForm>(emptyForm());
-
-const rules = computed<FormRules>(() => ({
-  title: [
-    { message: $t('page.example.article.titleRequired'), required: true, trigger: 'blur' },
-    { max: 200, message: $t('page.example.article.titleLength'), trigger: 'blur' },
-  ],
-}));
-
-function normalizeQuery() {
-  return {
-    category: query.category || undefined,
-    keyword: query.keyword.trim() || undefined,
-    page: query.page,
-    pageSize: query.pageSize,
-    status: typeof query.status === 'number' ? query.status : undefined,
-  };
-}
-
-async function loadArticles() {
-  loading.value = true;
-  try {
-    const result = await getArticleListApi(normalizeQuery());
-    articles.value = result.list;
-    total.value = result.total;
-  } catch {
-    articles.value = [];
-    total.value = 0;
-  } finally {
-    loading.value = false;
-  }
-}
+const [Grid, gridApi] = useVbenVxeGrid({
+  formOptions: {
+    schema: useGridFormSchema(),
+    submitOnChange: true,
+  },
+  gridOptions: {
+    columns: useColumns(onActionClick),
+    height: 'auto',
+    keepSource: true,
+    proxyConfig: {
+      ajax: {
+        query: async ({ page }, formValues) => {
+          const result = await getArticleListApi({
+            category: formValues.category || undefined,
+            keyword: formValues.keyword?.trim() || undefined,
+            page: page.currentPage,
+            pageSize: page.pageSize,
+            status:
+              typeof formValues.status === 'number'
+                ? formValues.status
+                : undefined,
+          });
+          return { items: result.list, total: result.total };
+        },
+      },
+    },
+    rowConfig: {
+      keyField: 'id',
+    },
+    toolbarConfig: {
+      custom: true,
+      export: false,
+      refresh: true,
+      search: true,
+      zoom: true,
+    },
+  } as VxeTableGridOptions,
+});
 
 async function loadCategories() {
   try {
@@ -118,94 +87,54 @@ async function loadCategories() {
   }
 }
 
-function handleSearch() {
-  query.page = 1;
-  loadArticles();
-}
-
-function handleReset() {
-  query.keyword = '';
-  query.category = undefined;
-  query.status = undefined;
-  query.page = 1;
-  loadArticles();
-}
-
-function handleSizeChange() {
-  query.page = 1;
-  loadArticles();
-}
-
-function formatTime(value: null | string) {
-  return value ? value.replace('T', ' ').slice(0, 19) : '-';
-}
+void loadCategories();
 
 function categoryLabel(value: string) {
   if (!value) return '-';
   return categories.value.find((item) => item.value === value)?.label ?? value;
 }
 
-function openCreate() {
-  isEdit.value = false;
-  editId.value = 0;
-  Object.assign(form, emptyForm());
-  dialogVisible.value = true;
+function onRefresh() {
+  gridApi.query();
 }
 
-async function openEdit(row: ArticleApi.ArticleItem) {
+function onActionClick({ code, row }: OnActionClickParams<ArticleApi.ArticleItem>) {
+  switch (code) {
+    case 'delete': {
+      onDelete(row);
+      break;
+    }
+    case 'edit': {
+      onEdit(row);
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+}
+
+async function onEdit(row: ArticleApi.ArticleItem) {
   try {
     const detail = await getArticleApi(row.id);
-    isEdit.value = true;
-    editId.value = detail.id;
-    Object.assign(form, {
-      author: detail.author,
-      category: detail.category,
-      content: detail.content,
-      status: detail.status,
-      title: detail.title,
-    });
-    dialogVisible.value = true;
+    formDrawerApi.setData({ article: detail, isEdit: true }).open();
   } catch {
     // 请求层已提示
   }
 }
 
-async function submitForm() {
-  if (!formRef.value) return;
-  const valid = await formRef.value.validate().catch(() => false);
-  if (!valid) return;
-  submitting.value = true;
-  try {
-    const payload: ArticleApi.SaveParams = {
-      author: form.author.trim(),
-      category: form.category,
-      content: form.content,
-      status: form.status,
-      title: form.title.trim(),
-    };
-    if (isEdit.value) {
-      await updateArticleApi(editId.value, payload);
-      $t('page.common.updateSuccess');
-    } else {
-      await createArticleApi(payload);
-      $t('page.common.createSuccess');
-    }
-    dialogVisible.value = false;
-    await loadArticles();
-  } catch {
-    // 请求层已提示
-  } finally {
-    submitting.value = false;
-  }
+function onCreate() {
+  formDrawerApi.setData({ isEdit: false }).open();
 }
 
-async function handleDelete(row: ArticleApi.ArticleItem) {
+async function onDelete(row: ArticleApi.ArticleItem) {
   try {
     await ElMessageBox.confirm(
       $t('page.example.article.deleteConfirm', { title: row.title }),
       $t('page.common.tip'),
       {
         cancelButtonText: $t('page.common.cancel'),
+        confirmButtonClass: 'el-button--danger',
         confirmButtonText: $t('page.common.delete'),
         type: 'warning',
       },
@@ -215,204 +144,33 @@ async function handleDelete(row: ArticleApi.ArticleItem) {
   }
   try {
     await deleteArticleApi(row.id);
-    $t('page.common.deleteSuccess');
-    if (articles.value.length === 1 && query.page > 1) query.page -= 1;
-    await loadArticles();
+    ElMessage.success($t('page.common.deleteSuccess'));
+    onRefresh();
   } catch {
     // 请求层已提示
   }
 }
-
-onMounted(async () => {
-  await Promise.all([loadCategories(), loadArticles()]);
-});
 </script>
 
 <template>
-  <div class="article-page">
-    <ElCard shadow="never" class="search-card">
-      <div class="search-row">
-        <ElInput
-          v-model="query.keyword"
-          class="search-item"
-          clearable
-          :placeholder="$t('page.example.article.searchPlaceholder')"
-          @keyup.enter="handleSearch"
-        />
-        <ElSelect
-          v-model="query.category"
-          class="search-item narrow"
-          clearable
-          :placeholder="$t('page.example.article.allCategories')"
-        >
-          <ElOption
-            v-for="item in categories"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </ElSelect>
-        <ElSelect v-model="query.status" class="search-item narrow" clearable :placeholder="$t('page.common.allStatus')">
-          <ElOption :label="$t('page.common.enabled')" :value="1" />
-          <ElOption :label="$t('page.common.disabled')" :value="0" />
-        </ElSelect>
-        <ElButton type="primary" @click="handleSearch">{{ $t('page.common.query') }}</ElButton>
-        <ElButton @click="handleReset">{{ $t('page.common.reset') }}</ElButton>
-        <div class="search-spacer"></div>
-        <ElButton v-access:code="'example:article:create'" type="primary" @click="openCreate">
-          {{ $t('page.example.article.newArticle') }}
-        </ElButton>
-      </div>
-    </ElCard>
-
-    <ElCard v-access:code="'example:article:list'" shadow="never" class="table-card">
-      <ElTable v-loading="loading" :data="articles" border stripe>
-        <ElTableColumn :label="$t('page.example.article.title')" min-width="220" prop="title" show-overflow-tooltip />
-        <ElTableColumn :label="$t('page.example.article.category')" min-width="110">
-          <template #default="{ row }">{{ categoryLabel(row.category) }}</template>
-        </ElTableColumn>
-        <ElTableColumn :label="$t('page.example.article.author')" min-width="110" prop="author" />
-        <ElTableColumn :label="$t('page.common.status')" min-width="80">
-          <template #default="{ row }">
-            <ElTag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? $t('page.common.enabled') : $t('page.common.disabled') }}
-            </ElTag>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn :label="$t('page.common.createdAt')" min-width="170">
-          <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
-        </ElTableColumn>
-        <ElTableColumn fixed="right" :label="$t('page.common.actions')" width="140">
-          <template #default="{ row }">
-            <div class="action-cell">
-              <ElButton
-                v-access:code="'example:article:update'"
-                link
-                type="primary"
-                @click="openEdit(row)"
-              >
-                {{ $t('page.common.edit') }}
-              </ElButton>
-              <ElButton
-                v-access:code="'example:article:delete'"
-                link
-                type="danger"
-                @click="handleDelete(row)"
-              >
-                {{ $t('page.common.delete') }}
-              </ElButton>
-            </div>
-          </template>
-        </ElTableColumn>
-      </ElTable>
-
-      <div class="pagination-row">
-        <ElPagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.pageSize"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="total"
-          layout="total, sizes, prev, pager, next"
-          @current-change="loadArticles"
-          @size-change="handleSizeChange"
-        />
-      </div>
-    </ElCard>
-
-    <ElDialog
-      v-model="dialogVisible"
-      :title="isEdit ? $t('page.example.article.editArticle') : $t('page.example.article.newArticleTitle')"
-      destroy-on-close
-      width="620px"
-      @closed="formRef?.clearValidate()"
-    >
-      <ElForm ref="formRef" :model="form" :rules="rules" label-width="88px">
-        <ElFormItem :label="$t('page.example.article.title')" prop="title">
-          <ElInput v-model="form.title" maxlength="200" :placeholder="$t('page.example.article.titlePlaceholder')" />
-        </ElFormItem>
-        <ElFormItem :label="$t('page.example.article.category')" prop="category">
-          <ElSelect
-            v-model="form.category"
-            clearable
-            :placeholder="$t('page.example.article.categoryPlaceholder')"
-            style="width: 100%"
+  <Page auto-content-height>
+    <FormDrawer @success="onRefresh" />
+    <div v-access:code="'example:article:list'" class="h-full">
+      <Grid>
+        <template #toolbar-tools>
+          <ElButton
+            v-access:code="'example:article:create'"
+            type="primary"
+            @click="onCreate"
           >
-            <ElOption
-              v-for="item in categories"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem :label="$t('page.example.article.author')" prop="author">
-          <ElInput v-model="form.author" maxlength="50" :placeholder="$t('page.example.article.authorPlaceholder')" />
-        </ElFormItem>
-        <ElFormItem :label="$t('page.common.status')" prop="status">
-          <ElSwitch
-            v-model="form.status"
-            :active-value="1"
-            :inactive-value="0"
-            :active-text="$t('page.common.enabled')"
-            :inactive-text="$t('page.common.disabled')"
-          />
-        </ElFormItem>
-        <ElFormItem :label="$t('page.example.article.content')" prop="content">
-          <ElInput
-            v-model="form.content"
-            :rows="6"
-            :placeholder="$t('page.example.article.contentPlaceholder')"
-            type="textarea"
-          />
-        </ElFormItem>
-      </ElForm>
-      <template #footer>
-        <ElButton @click="dialogVisible = false">{{ $t('page.common.cancel') }}</ElButton>
-        <ElButton :loading="submitting" type="primary" @click="submitForm">
-          {{ $t('page.common.confirm') }}
-        </ElButton>
-      </template>
-    </ElDialog>
-  </div>
+            <Plus class="size-5" />
+            {{ $t('page.example.article.newArticle') }}
+          </ElButton>
+        </template>
+        <template #category="{ row }">
+          {{ categoryLabel(row.category) }}
+        </template>
+      </Grid>
+    </div>
+  </Page>
 </template>
-
-<style scoped>
-.article-page {
-  padding: 16px;
-}
-
-.search-card {
-  margin-bottom: 16px;
-}
-
-.search-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
-
-.search-item {
-  width: 220px;
-}
-
-.search-item.narrow {
-  width: 140px;
-}
-
-.search-spacer {
-  flex: 1;
-}
-
-.pagination-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-
-.action-cell {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-</style>

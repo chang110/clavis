@@ -14,11 +14,12 @@ web/
 │   │   │   ├── system/          # user.ts、role.ts、menu.ts、api.ts、dict.ts、stats.ts
 │   │   │   └── example/article.ts
 │   │   ├── router/              # access.ts（import.meta.glob 收录视图）、guard.ts、routes/
+│   │   ├── adapter/             # vxe-table.ts（CellTag/CellSwitch/CellOperation 渲染器）、component/（表单组件适配）
 │   │   ├── views/
 │   │   │   ├── _core/           # 登录、错误页等内置页
 │   │   │   ├── dashboard/index.vue
-│   │   │   ├── system/{user,role,menu,api,dict}/index.vue
-│   │   │   └── example/article/index.vue
+│   │   │   ├── system/{user,role,menu,api,dict}/  # index.vue + data.ts + modules/*.vue
+│   │   │   └── example/article/  # index.vue + data.ts + modules/form.vue
 │   │   ├── locales/             # 中英文语言包（langs/{zh-CN,en-US}/*.json，含 menu.json、page.json）
 │   │   ├── preferences.ts       # 项目偏好覆盖
 │   │   └── ...
@@ -45,17 +46,21 @@ web/
 | 页面 | 路由 | 视图文件 | 主要能力 |
 |---|---|---|---|
 | 登录 | `/auth/login` | `views/_core/authentication/login.vue` | 账号密码登录，隐藏二维码/注册/手机登录入口 |
-| 首页 | `/dashboard/index` | `views/dashboard/index.vue` | 5 项统计卡片（用户/角色/菜单/API/文章，数据来自 `GET /system/stats`）与欢迎信息 |
-| 用户管理 | `/system/user` | `views/system/user/index.vue` | 搜索、分页、新增/编辑（含角色多选）、重置密码、启用/禁用、删除；无 `system:role:list` 时不请求角色列表（角色列回退显示角色 ID） |
-| 角色管理 | `/system/role` | `views/system/role/index.vue` | 列表/新增/编辑/删除、分配菜单（树形勾选）、分配 API（表格多选） |
-| 菜单管理 | `/system/menu` | `views/system/menu/index.vue` | 树形表格、目录/菜单/按钮联动表单、新增子节点、删除 |
-| 接口管理 | `/system/api` | `views/system/api/index.vue` | 搜索、分页、新增/编辑/删除、一键同步（`POST /system/apis/sync`） |
-| 字典管理 | `/system/dict` | `views/system/dict/index.vue` | 左侧类型 + 右侧数据联动增删改 |
-| 文章管理 | `/example/article` | `views/example/article/index.vue` | 文章列表、分类筛选（字典 `article_category`）、新增/编辑/删除 |
+| 首页 | `/dashboard/index` | `views/dashboard/index.vue` | 欢迎卡片（头像/欢迎语/星期与日期）+ 5 项统计卡片（用户/角色/菜单/API/文章，数据来自 `GET /system/stats`） |
+| 用户管理 | `/system/user` | `views/system/user/index.vue` | VxeGrid 搜索/分页 + 新增/编辑抽屉（含角色多选）、重置密码抽屉、状态开关、删除；无 `system:role:list` 时不请求角色列表（角色列回退显示角色 ID） |
+| 角色管理 | `/system/role` | `views/system/role/index.vue` | VxeGrid 列表 + 新增/编辑抽屉、分配菜单（树形勾选）、分配 API（表格多选）抽屉、删除（内置角色不可删） |
+| 菜单管理 | `/system/menu` | `views/system/menu/index.vue` | VxeGrid 树形表格、目录/菜单/按钮联动表单抽屉、新增子节点、删除 |
+| 接口管理 | `/system/api` | `views/system/api/index.vue` | VxeGrid 搜索/分页 + 新增/编辑抽屉、删除、一键同步（`POST /system/apis/sync`） |
+| 字典管理 | `/system/dict` | `views/system/dict/index.vue` | 左侧类型 VxeGrid + 右侧数据 VxeGrid 联动，类型/数据抽屉增删改 |
+| 文章管理 | `/example/article` | `views/example/article/index.vue` | VxeGrid 列表、分类筛选（字典 `article_category`）、新增/编辑抽屉、删除 |
+
+- 管理页统一采用 Vben 官方演示站风格：`Page` + `useVbenVxeGrid`（顶部搜索表单、工具栏、分页、列设置/全屏/刷新）+ `useVbenDrawer` + `useVbenForm` 抽屉表单；页面拆分为 `index.vue`（页面与联动逻辑）、`data.ts`（搜索 schema、列定义、表单 schema，操作列按权限码控制显示）、`modules/*.vue`（抽屉表单，通过 `@success` 事件刷新列表）
+- `adapter/vxe-table.ts` 注册 Element Plus 渲染器：`CellTag`（状态/类型标签，支持 `type` 映射）、`CellSwitch`（状态开关，支持 `beforeChange` 与 `disabled(row)`）、`CellOperation`（行操作按钮组，支持 `edit`/`delete` 预设与自定义按钮）
+- 表格交互事件放在 `useVbenVxeGrid` 顶层 `gridEvents`（如字典类型 `cellClick` 切换右侧数据），不要写进 `gridOptions`
 
 ## 关键约定
 
-- `preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`theme.mode: 'light'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'` / `companySiteLink: ''` / `enable: false`；登录落地页优先使用 `GET /user/info` 返回的 `homePath`（首个可访问页面路径），`defaultHomePath` 作为兜底
+- `preferences.ts` 覆盖：`app.accessMode: 'backend'`、`app.enableRefreshToken: true`、`app.name: 'Clavis'`、`app.defaultHomePath: '/dashboard/index'`、`app.defaultAvatar: '/clavis-avatar.svg'`、`logo.source: '/clavis-logo.svg'`、`app.enableCheckUpdates: false`、版权信息 `companyName: 'Clavis'` / `companySiteLink: ''` / `enable: false`；**不覆盖 `theme.mode`**，默认跟随 Vben 默认深色主题（与官方演示站一致），顶栏切换明暗主题后通过偏好持久化；登录落地页优先使用 `GET /user/info` 返回的 `homePath`（首个可访问页面路径），`defaultHomePath` 作为兜底
 - 接口前缀：`VITE_GLOB_API_URL=/api/v1`；开发服务器 `vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`（不读取环境变量；改后端端口需同步改 `vite.config.ts`）
 - 响应约定：`{code, message, data}`，`code === 0` 成功，由 Vben `defaultResponseInterceptor` 解开 `data`；失败时提示后端 `message`
 - HTTP 401 触发自动刷新（`POST /auth/refresh` 返回纯字符串 token，同时轮换 HttpOnly refresh Cookie）；403 无权限
@@ -71,7 +76,7 @@ web/
 | `getAllMenusApi` | `GET /menu/all` | `{ code, message, data: RouteRecordStringComponent[] }` |
 
 - 登出失败处理：`logout()` 仅在 `logoutApi` 成功后清空本地 stores 并跳转登录页；失败时提示「退出登录失败，请检查网络后重试」并保留本地状态与 refresh Cookie，避免假登出
-- 请求失败提示直接使用后端 `message`；列表/表单/弹窗均使用 Element Plus，组件按需手动导入（element-plus 样式由 `unplugin-element-plus` 注入）
+- 请求失败提示直接使用后端 `message`；列表页使用 Vben `Page` + `useVbenVxeGrid`，表单使用 `useVbenDrawer` + `useVbenForm` 抽屉，表格单元格与基础控件使用 Element Plus，组件按需手动导入（element-plus 样式由 `unplugin-element-plus` 注入）
 - 按钮权限：`v-access:code="'system:user:create'"`（权限码必须在后端菜单/按钮节点 seed 中定义并在 `docs/permissions.md` 登记）。实际使用的权限码：
 
 | 页面 | 按钮权限码 |
