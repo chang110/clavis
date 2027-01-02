@@ -93,6 +93,16 @@ func currentBusinessRoutes() []apiRouteKey {
 		{http.MethodPut, "/api/v1/system/apis/{id}"},
 		{http.MethodDelete, "/api/v1/system/apis/{id}"},
 		{http.MethodPost, "/api/v1/system/apis/sync"},
+		{http.MethodGet, "/api/v1/system/dict-types"},
+		{http.MethodPost, "/api/v1/system/dict-types"},
+		{http.MethodPut, "/api/v1/system/dict-types/{id}"},
+		{http.MethodDelete, "/api/v1/system/dict-types/{id}"},
+		{http.MethodGet, "/api/v1/system/dict-data"},
+		{http.MethodPost, "/api/v1/system/dict-data"},
+		{http.MethodPut, "/api/v1/system/dict-data/{id}"},
+		{http.MethodDelete, "/api/v1/system/dict-data/{id}"},
+		{http.MethodGet, "/api/v1/system/dicts/{typeCode}"},
+		{http.MethodGet, "/api/v1/system/stats"},
 	}
 }
 
@@ -353,10 +363,12 @@ func TestSystemApi(t *testing.T) {
 			t.Fatalf("admin role api bindings = %d, want %d (err=%v)", adminCount, totalApis, err)
 		}
 		wantUser := map[apiRouteKey]bool{
-			{http.MethodGet, "/api/v1/auth/codes"}:   true,
-			{http.MethodPost, "/api/v1/auth/logout"}: true,
-			{http.MethodGet, "/api/v1/user/info"}:    true,
-			{http.MethodGet, "/api/v1/menu/all"}:     true,
+			{http.MethodGet, "/api/v1/auth/codes"}:              true,
+			{http.MethodPost, "/api/v1/auth/logout"}:            true,
+			{http.MethodGet, "/api/v1/user/info"}:               true,
+			{http.MethodGet, "/api/v1/menu/all"}:                true,
+			{http.MethodGet, "/api/v1/system/stats"}:            true,
+			{http.MethodGet, "/api/v1/system/dicts/{typeCode}"}: true,
 		}
 		gotUser := apiBindings(t, userRoleID)
 		if len(gotUser) != len(wantUser) {

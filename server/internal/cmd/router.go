@@ -5,7 +5,7 @@
 //   - CORS → RequestLog → Response 全局挂载（未匹配路由也走统一响应）；Auth → Permission 只挂在 /api/v1 分组已匹配路由上。
 //   - 免登录白名单维护在 internal/middleware/auth.go；固定完整顺序为 CORS → RequestLog → Response → Auth → Permission。
 //   - 修改 /api/v1 前缀需同步：cl_api.path 数据、前端 VITE_GLOB_API_URL、refresh Cookie Path（/api/v1/auth）。
-//   - 当前已接入 auth、system（用户、角色、菜单、API 管理）模块；后续模块按计划继续在本文件追加绑定。
+//   - 当前已接入 auth、system（用户、角色、菜单、API、字典、统计）模块；后续模块按计划继续在本文件追加绑定。
 package cmd
 
 import (
