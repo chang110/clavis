@@ -20,9 +20,15 @@
 | `jwt.cookieSecure` | `false` | 生产 HTTPS 环境应设为 `true` |
 | `redis.address` | 空 | 配置后 JWT 黑名单改用 Redis，否则用本地 gcache |
 | `cors.allowOrigins` | `http://localhost:5777,http://127.0.0.1:5777` | 允许的跨域来源，逗号分隔；显式列出的来源回显 Origin 并允许 credentials（refresh token Cookie）；`*` 仅允许无 credentials 的跨域请求 |
-| `app.syncApiOnStart` | `true` | 启动时自动同步路由到 `cl_api`（幂等，只增不删；阶段 3 接入） |
+| `app.syncApiOnStart` | `true` | 启动时自动同步已注册路由到 `cl_api`（幂等，只增不删）并补齐内置角色默认 API 绑定；同步失败会阻止启动 |
 
 > 启动 HTTP 服务前必须设置 `jwt.secret`（`config.yaml` 或 `GF_JWT_SECRET`），否则 `config.Load` 报错退出；`db:init` 不校验该密钥。
+
+## 阶段 3 相关配置行为
+
+- `app.syncApiOnStart: true`（默认）：启动时在路由注册后调用接口同步，扫描 `/api/v1` 分组已注册路由，只补充缺失的 `cl_api` 记录（不删除手工维护的记录），随后 `seed.EnsureDefaultRoleAPIBindings` 幂等补齐默认角色 API 绑定：`admin` 绑定全部 `cl_api`，`user` 绑定 8 条登录/只读接口（详见 [权限模型](./permissions.md)）；同步失败返回错误并阻止服务启动。设为 `false` 时跳过启动同步，仍可手动调用 `POST /api/v1/system/apis/sync`。
+- `db:init` 不依赖 `jwt.secret`、`redis.address` 等运行时配置；种子写入内置角色、菜单/按钮权限码、字典、默认管理员 `admin / 123456` 与三篇示例文章，可重复执行。
+- 修改配置项后同步更新本文件与 `server/.env.example`；`.env.example` 只列常用示例，未列出的配置项同样按 `GF_` 规则覆盖。
 
 ## 环境变量与 `.env`
 
@@ -39,7 +45,7 @@ GoFrame 默认只在配置项缺省时回退环境变量，因此 Clavis 在 `in
 | `GF_REDIS_ADDRESS` | `redis.address` | `127.0.0.1:6379` |
 | `GF_CORS_ALLOWORIGINS` | `cors.allowOrigins` | `https://app.example` |
 
-环境变量示例见 `server/.env.example`；未列出的配置项同样可按上述 `GF_` 规则覆盖。
+常用环境变量示例见 `server/.env.example`；未列出的配置项同样可按上述 `GF_` 规则覆盖。
 
 ## 前端环境变量
 

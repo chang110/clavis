@@ -33,7 +33,7 @@ erDiagram
   cl_dict_type ||--o{ cl_dict_data : contains
 ```
 
-## DDL 与 db:init 实现（阶段 2）
+## DDL 与 db:init 实现
 
 - DDL 路径：`server/manifest/sql/{mysql,sqlite}.sql`；`server/manifest/sql/embed.go` 的 `sqlfs` 包用 `go:embed` 嵌入两份文件，仅支持 `mysql` / `sqlite`。
 - `db:init` 按 `database.default.link` 前缀识别驱动 → 逐条执行对应 DDL → 再执行 `seed.Run(ctx)`；`CREATE TABLE IF NOT EXISTS` 与幂等种子保证可重复执行。
@@ -43,8 +43,11 @@ erDiagram
 ## 初始化与种子
 
 - `cd server && go run main.go db:init`：执行对应驱动的 DDL，再按序执行 `internal/bootstrap/seed` 的模块种子（幂等，可重复执行）
-- 种子内容见设计文档 §4.8；种子用 Go 实现：`internal/bootstrap/seed/seed.go` 的 `All` 为有序清单 `[]seed.Module{{Name, Seed}}`，模块文件导出 `Seed<Module>(ctx)`（如同一包内的 `SeedSystem`）并登记到 `All`
-- 所有 seed 按唯一键判重、幂等，禁止依赖固定自增 ID；阶段 2 `All` 为空，阶段 3 起登记业务种子
+- 种子用 Go 实现：`internal/bootstrap/seed/seed.go` 的 `All` 为有序清单 `[]seed.Module{{Name, Seed}}`，模块文件导出 `Seed<Module>(ctx)`（如同一包内的 `SeedSystem`）并登记到 `All`；当前顺序为 `system` → `example`
+- `system`（`seed_system.go`）：3 个内置角色（`super_admin`、`admin`、`user`）、37 个菜单节点（10 个目录/页面 + 27 个按钮权限码，与 `docs/permissions.md` 双向一致）、2 个字典类型 `article_category`/`common_status` 共 5 条字典数据、默认管理员 `admin / 123456`（bcrypt）及角色菜单绑定；`super_admin`/`admin` 绑定全部菜单，`user` 绑定 Dashboard 与示例文章只读节点
+- `example`（`seed_example.go`）：3 篇示例文章（`tech`/`product`/`essay`，`status=1`，作者 `Clavis`），按 `title` 查询时使用 `Unscoped()` 包含软删除行，已存在（含已软删除）即跳过，不重复插入
+- 所有 seed 按唯一键判重、幂等，禁止依赖固定自增 ID，所有写入在同一事务内；多表关联（菜单父子、角色绑定）按 `name`/`code` 查询真实 ID
+- `cl_api` 记录不通过 `db:init` 预置：首次启动（`app.syncApiOnStart: true`）或调用 `POST /api/v1/system/apis/sync` 时由接口同步补齐，并幂等调用 `seed.EnsureDefaultRoleAPIBindings` 为内置角色写入默认 API 绑定（详见 `docs/permissions.md`）
 
 ## 变更表结构
 

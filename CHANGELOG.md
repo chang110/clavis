@@ -17,6 +17,16 @@
 - 后端底座：GoFrame 工程与强类型配置（含 `.env` / `GF_` 环境变量覆盖）、统一响应 `{code,message,data}` 与错误码/HTTP 状态映射、JWT 双 token 与 jti 黑名单（gcache/Redis 可选）、CORS/RequestLog/Response/Auth/Permission 中间件
 - `db:init` 数据库初始化（MySQL/SQLite 幂等 DDL + Go 种子框架）、10 张表与 `gf gen dao` 生成的数据层
 - CI 增加 `server` job（`go vet` / `go test` / `go build`）
+- 阶段 3 服务端业务：认证（登录、刷新轮换、登出、权限码、用户信息、菜单路由树）、系统管理（用户、角色、菜单、API、字典、统计）与示例文章 CRUD 接口（`server/api`、`internal/controller`、`internal/logic`、`internal/service`）
+- 内置系统种子（`seed_system.go`）：`super_admin`/`admin`/`user` 角色、37 个菜单节点（含 27 个权限码）、2 个字典类型/5 条字典数据、默认管理员 `admin / 123456` 与角色菜单绑定；示例文章种子（`seed_example.go`，3 篇，按标题含软删除判重）
+- 接口同步：启动时 `app.syncApiOnStart` 或手动 `POST /api/v1/system/apis/sync` 补齐缺失 `cl_api` 路由（只增不删、幂等），并默认绑定 `admin` 全部 API、`user` 8 条登录/只读 API
+- `server/hack/smoke.sh` 冒烟脚本（登录 → 权限码 → 示例列表 → 创建/删除文章）与真实 HTTP + 临时 SQLite 集成测试（认证/RBAC/系统模块/字典/统计/示例/种子幂等/同步）
+- 文档收口：扩展指南以 example/article 为实证，同步后端/架构/权限/数据库/配置/开发/路线图文档与 README
+
+### Changed
+
+- `app.syncApiOnStart` 启动接口同步已生效并补充默认角色 API 绑定，同步失败阻止启动；默认 CORS 来源为本地 5777，仅显式来源发送 credentials
+- 更新 `docs/development.md`、`docs/configuration.md`、`docs/architecture.md`、`docs/database.md`、`docs/permissions.md` 与 README 中英文的阶段 3 现状、默认管理员、种子与冒烟说明
 
 ### Fixed
 

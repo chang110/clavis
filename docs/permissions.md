@@ -4,7 +4,8 @@
 
 - 用户 ──(多对多)── 角色 ──(多对多)── 菜单（含按钮）与 API
 - 内置超级管理员角色 `super_admin`：绕过权限判定，不可删除、不可改 `code`，内置管理员账号不可移除该角色
-- 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径只要求已登录；未命中返回 `40300`（HTTP 403）
+- 接口权限：按 `(HTTP method, 路由模板)` 匹配 `cl_api`，取用户所有角色绑定的 API 集合，命中放行；未绑定任何 API 的路径只要求已登录；未命中返回 `40300`（HTTP 403）。`super_admin` 直接放行
+- 登录即可白名单 `loginOnlyRoutes`（`internal/middleware/permission.go`，精确匹配 method + 完整路由模板）：`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`；其余登录即可的未登记 `cl_api` 接口也仅要求登录
 - 按钮权限：`GET /auth/codes` 返回当前用户所有菜单节点的 `permission`（去重），前端用 `v-access:code` 控制按钮显示
 
 ## 权限码规范
@@ -60,7 +61,22 @@
 | 角色 code | 名称 | 说明 |
 |---|---|---|
 | `super_admin` | 超级管理员 | 内置，绕过全部权限校验；种子绑定全部菜单与按钮 |
-| `admin` | 管理员 | 种子绑定全部菜单与按钮（默认拥有系统管理与示例模块权限） |
-| `user` | 普通用户 | 种子仅绑定 Dashboard（Dashboard、DashboardHome）与示例文章只读（Example、ExampleArticle、ExampleArticleList，权限 `example:article:list`） |
+| `admin` | 管理员 | 种子绑定全部菜单与按钮（默认拥有系统管理与示例模块权限）；接口同步时默认绑定全部 `cl_api` |
+| `user` | 普通用户 | 种子仅绑定 Dashboard（Dashboard、DashboardHome）与示例文章只读（Example、ExampleArticle、ExampleArticleList，权限 `example:article:list`）；接口同步时默认绑定 8 条登录/只读 API |
 
 种子管理员：`admin / 123456`（首次登录后修改）。
+
+## API 同步与默认绑定
+
+- 启动时（`app.syncApiOnStart: true`）或 `POST /api/v1/system/apis/sync` 会扫描已注册路由，向 `cl_api` 补齐缺失的 `(method, path)` 记录（幂等、只增不删，不删除手工维护记录）。
+- 同步完成后 `seed.EnsureDefaultRoleAPIBindings` 幂等补齐默认绑定：`admin` 角色绑定全部 `cl_api`，`user` 角色精确绑定 8 条：
+  - `GET /api/v1/auth/codes`
+  - `POST /api/v1/auth/logout`
+  - `GET /api/v1/user/info`
+  - `GET /api/v1/menu/all`
+  - `GET /api/v1/system/stats`
+  - `GET /api/v1/system/dicts/{typeCode}`
+  - `GET /api/v1/example/articles`
+  - `GET /api/v1/example/articles/{id}`
+- 尚未注册的路由在默认绑定中跳过；绑定关系按 `(role_id, api_id)` 判重，重复同步幂等。`super_admin` 绕过权限判定，无需 API 绑定；新角色由管理员在角色管理中分配 API。
+- `GET /auth/codes`：`super_admin` 返回全部启用菜单的非空 `permission`；其余用户返回所有启用角色绑定的启用菜单节点的非空 `permission`，去重排序。
