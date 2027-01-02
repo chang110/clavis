@@ -1,6 +1,6 @@
 // 文件约定（详见 docs/architecture.md 与 docs/development.md）：
 //   - 职责：加载配置、构建 JWT Manager、注册路由、按配置同步接口数据并阻塞运行 HTTP 服务。
-//   - 启动顺序：config.Load → 解析时长 → jwt.NewBlacklist → jwt.New → g.Server() → registerRoutes → syncAPIsOnStart → s.Run()。
+//   - 启动顺序：config.Load → 解析时长 → jwt.NewBlacklist → jwt.New → g.Server() → registerRoutes（挂 apiSyncPlugin）→ s.Run()；接口同步由插件在路由 preBind 完成后、监听前执行。
 //   - 该改哪里：仅启动编排改本文件；具体业务路由只在 router.go 登记；接口同步实现位于 internal/logic/api。
 //   - 禁止事项：不要在本文件注册具体业务路由；不要吞掉启动同步失败（失败必须阻止启动）。
 package cmd
@@ -41,9 +41,6 @@ func runServer(ctx context.Context) error {
 	}
 	s := g.Server()
 	registerRoutes(s, cfg, tokens)
-	if err := syncAPIsOnStart(ctx, s, cfg); err != nil {
-		return err
-	}
 	s.Run()
 	return nil
 }

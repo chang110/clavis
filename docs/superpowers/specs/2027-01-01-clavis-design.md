@@ -132,7 +132,7 @@ clavis/
 ### 4.1 启动与配置
 
 - 入口：`main.go` → `internal/cmd`（`gcmd`），两个子命令：
-  - 默认 `main`：启动 HTTP 服务；启动时按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7）
+  - 默认 `main`：启动 HTTP 服务；启动时在路由绑定完成后、开始监听前按配置执行 API 记录同步（`app.syncApiOnStart: true`，见 §4.5、§11.7），未发现业务路由或同步失败则阻止启动
   - `db:init`：按当前数据库驱动的配置执行 `manifest/sql/<driver>.sql` 建表，再依次执行 `internal/bootstrap/seed` 中的模块种子（幂等，可重复执行）；失败时报错并非零退出（MySQL DDL 自动提交，无法整体回滚，修复后可幂等重跑）
 - 中间件链顺序：`CORS → RequestLog → Response → Auth → Permission`（`CORS/RequestLog/Response` 通过 `s.Use` 全局挂载，覆盖未匹配路由、方法不允许与 panic；`Auth/Permission` 只挂 `/api/v1` 路由分组；`RequestLog` 位于 `Response` 外层以记录最终 HTTP 状态码；中间件均为工厂函数返回 `ghttp.HandlerFunc`）
 - 配置 `manifest/config/config.yaml`：
@@ -202,10 +202,10 @@ app:
 
 - 登录 `POST /api/v1/auth/login`：校验 username + 密码（bcrypt），成功返回 `{accessToken}` 并下发 HttpOnly Cookie `clavis_refresh_token`（Path=`/api/v1/auth`，SameSite=Lax，`HttpOnly`，`Secure` 由配置控制，有效期 7 天）
 - access token：HS256，30 分钟，载荷 `{uid, username, roles[], jti, exp, iat}`，请求头 `Authorization: Bearer <token>`
-- `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 轮换（旧 refresh 加入黑名单）→ 返回新 access token 字符串；失败返回 HTTP 401
-- `POST /api/v1/auth/logout`：当前 refresh token 与 access token 加入黑名单，清 Cookie
+- `POST /api/v1/auth/refresh`：从 Cookie 读取 refresh token 校验 → 原子消费旧 refresh jti（gcache 加锁 / Redis `SET NX EX`，并发重放仅一个成功）→ 轮换并返回新 access token 字符串；失败返回 HTTP 401
+- `POST /api/v1/auth/logout`：当前 refresh token 与 access token 加入黑名单，全部成功后清 Cookie；可解析令牌吊销失败返回错误并保留 Cookie
 - 黑名单（jti 集合）默认存本地 `gcache`；配置了 `redis.address` 时自动改用 Redis，重启不丢
-- 密码策略：bcrypt(cost=10)，最短 6 位；种子管理员 `admin / 123456`（README 提示首次登录后修改）
+- 密码策略：bcrypt(cost=10)，6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000`）；种子管理员 `admin / 123456`（README 提示首次登录后修改）
 - 令牌失效（401）时前端自动刷新并重放请求，刷新失败则登出（Vben 内置流程）
 
 ### 4.4 授权（RBAC）

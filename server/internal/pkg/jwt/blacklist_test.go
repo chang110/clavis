@@ -18,6 +18,13 @@ type fakeRedisClient struct {
 	existsKeys  []string
 	existsN     int64
 	existsErr   error
+
+	nxCalls  int
+	nxKey    string
+	nxValue  any
+	nxTTL    int64
+	nxResult bool
+	nxErr    error
 }
 
 func (f *fakeRedisClient) SetEX(_ context.Context, key string, value any, ttlInSeconds int64) error {
@@ -32,6 +39,14 @@ func (f *fakeRedisClient) Exists(_ context.Context, keys ...string) (int64, erro
 	f.existsCalls++
 	f.existsKeys = append([]string(nil), keys...)
 	return f.existsN, f.existsErr
+}
+
+func (f *fakeRedisClient) SetNXEX(_ context.Context, key string, value any, ttlInSeconds int64) (bool, error) {
+	f.nxCalls++
+	f.nxKey = key
+	f.nxValue = value
+	f.nxTTL = ttlInSeconds
+	return f.nxResult, f.nxErr
 }
 
 func TestRedisBlacklist(t *testing.T) {

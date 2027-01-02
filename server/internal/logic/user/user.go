@@ -93,8 +93,8 @@ func (s *sUser) Create(ctx context.Context, req *v1.UserCreateReq) (res *v1.User
 	if username == "" {
 		return nil, gerror.NewCode(consts.CodeInvalidParam, "请输入用户名")
 	}
-	if utf8.RuneCountInString(req.Password) < 6 || utf8.RuneCountInString(req.Password) > 64 {
-		return nil, gerror.NewCode(consts.CodeInvalidParam, "密码长度必须在6到64位之间")
+	if err := validatePassword(req.Password); err != nil {
+		return nil, err
 	}
 	count, err := g.DB().Model("cl_user").Ctx(ctx).Unscoped().Where("username", username).Count()
 	if err != nil {
@@ -250,8 +250,8 @@ func (s *sUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 	if _, err := s.getUserEntity(ctx, req.Id); err != nil {
 		return nil, err
 	}
-	if n := utf8.RuneCountInString(req.Password); n < 6 || n > 64 {
-		return nil, gerror.NewCode(consts.CodeInvalidParam, "密码长度必须在6到64位之间")
+	if err := validatePassword(req.Password); err != nil {
+		return nil, err
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
@@ -281,6 +281,17 @@ func (s *sUser) UpdateStatus(ctx context.Context, req *v1.UserUpdateStatusReq) (
 		return nil, err
 	}
 	return &model.Empty{}, nil
+}
+
+// validatePassword 校验密码长度：6-64 个字符，且 UTF-8 编码不超过 72 字节（bcrypt 上限）。
+func validatePassword(password string) error {
+	if n := utf8.RuneCountInString(password); n < 6 || n > 64 {
+		return gerror.NewCode(consts.CodeInvalidParam, "密码长度必须在6到64位之间")
+	}
+	if len([]byte(password)) > 72 {
+		return gerror.NewCode(consts.CodeInvalidParam, "密码 UTF-8 编码不能超过72字节")
+	}
+	return nil
 }
 
 func (s *sUser) getUserEntity(ctx context.Context, id int64) (*entity.ClUser, error) {

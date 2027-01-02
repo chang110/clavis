@@ -111,13 +111,6 @@ func (s *sAuth) Refresh(ctx context.Context, req *v1.RefreshReq) (res *v1.Refres
 	if err != nil {
 		return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已过期，请重新登录")
 	}
-	revoked, err := s.tokens.IsRevoked(ctx, claims.ID)
-	if err != nil {
-		return nil, gerror.NewCode(consts.CodeInternalError, consts.CodeInternalError.Message())
-	}
-	if revoked {
-		return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已过期，请重新登录")
-	}
 	record, err := g.DB().Model("cl_user").Ctx(ctx).
 		Where("id", claims.Uid).
 		WhereNull("deleted_at").
@@ -135,8 +128,16 @@ func (s *sAuth) Refresh(ctx context.Context, req *v1.RefreshReq) (res *v1.Refres
 	if err != nil {
 		return nil, err
 	}
-	if err := s.tokens.RevokeToken(ctx, oldRefresh); err != nil {
+	// 原子消费旧 refresh token 的 jti：并发重放时仅首个请求成功，其余统一 401。
+	consumed, err := s.tokens.ConsumeRefreshToken(ctx, oldRefresh)
+	if err != nil {
+		if errors.Is(err, jwt.ErrInvalidToken) || errors.Is(err, jwt.ErrWrongTokenType) {
+			return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已过期，请重新登录")
+		}
 		return nil, err
+	}
+	if !consumed {
+		return nil, gerror.NewCode(consts.CodeUnauthorized, "登录已过期，请重新登录")
 	}
 	access, err := s.tokens.GenerateAccessToken(claims.Uid, record["username"].String(), roles)
 	if err != nil {
@@ -153,22 +154,38 @@ func (s *sAuth) Refresh(ctx context.Context, req *v1.RefreshReq) (res *v1.Refres
 	return &v1.RefreshRes{}, nil
 }
 
-// Logout 吊销当前 access/refresh token 并清除 refresh Cookie；无效或缺失的令牌忽略。
+// Logout 吊销当前 access/refresh token 并清除 refresh Cookie；无效或缺失的令牌忽略，
+// 黑名单写入失败时返回错误且不清除 Cookie，避免未吊销却提示成功。
 func (s *sAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRes, err error) {
 	r := g.RequestFromCtx(ctx)
 	if r != nil {
 		header := r.Header.Get("Authorization")
 		if strings.HasPrefix(header, "Bearer ") {
 			if token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer ")); token != "" {
-				_ = s.tokens.RevokeToken(ctx, token)
+				if err := s.revokeToken(ctx, token); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if refresh := r.Cookie.Get(s.cookieName).String(); refresh != "" {
-			_ = s.tokens.RevokeToken(ctx, refresh)
+			if err := s.revokeToken(ctx, refresh); err != nil {
+				return nil, err
+			}
 		}
 		s.clearRefreshCookie(ctx)
 	}
 	return &model.Empty{}, nil
+}
+
+// revokeToken 把可解析令牌写入黑名单；无效/过期令牌忽略，后端写入失败向上返回。
+func (s *sAuth) revokeToken(ctx context.Context, token string) error {
+	if err := s.tokens.RevokeToken(ctx, token); err != nil {
+		if errors.Is(err, jwt.ErrInvalidToken) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 // Codes 返回当前用户所有启用角色绑定菜单节点的非空权限码（去重、排序、非 nil）。

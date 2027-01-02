@@ -49,7 +49,8 @@ gf gen ctrl              # api -> internal/controller 骨架
 - 错误返回使用 `internal/consts/code.go` 中定义的错误码（`gcode.New`），由 `middleware.Response` 统一包装：`CodeBusiness`=10000（业务错误，HTTP 200，如用户名已存在、不能删除内置角色、菜单有子节点）、`CodeInvalidParam`=40000（参数/业务参数校验失败，HTTP 400）、`CodeUnauthorized`=40100（HTTP 401）、`CodeForbidden`=40300（HTTP 403）、`CodeNotFound`=40400（HTTP 404，不存在或已软删除）、`CodeInternalError`=50000（HTTP 500，对外通用文案并记录完整错误）
 - 入参校验用 GoFrame `v:` 标签，校验失败由中间件转为 `40000` + 中文 message；逻辑层业务规则校验失败使用 `consts.CodeInvalidParam`/中文消息，资源不存在使用 `consts.CodeNotFound`，重复/冲突等业务错误使用 `consts.CodeBusiness`
 - 认证：公开接口白名单 `publicRoutes` 在 `internal/middleware/auth.go`（仅 `POST /api/v1/auth/login`、`POST /api/v1/auth/refresh`，按 method + 完整路由模板匹配）；登录即可白名单 `loginOnlyRoutes` 在 `internal/middleware/permission.go`（六条，见 [架构说明](./architecture.md)）；其余接口由 `Permission` 检查 `cl_api` 与 `cl_role_api` 绑定，`super_admin` 直接放行，未登记 `cl_api` 只要求登录，无权限返回 40300
-- 认证响应例外：`POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不是 JSON 包装），同时轮换 refresh Cookie；其余接口统一 `{code, message, data}`
+- 认证响应例外：`POST /api/v1/auth/refresh` 成功返回纯字符串新 access token（不是 JSON 包装），同时轮换 refresh Cookie；旧 refresh 经 `ConsumeRefreshToken` 原子消费（gcache 加锁 / Redis `SET NX EX`），并发重放仅一个成功；`logout` 对可解析的 access/refresh 吊销写失败时返回错误并保留 Cookie；其余接口统一 `{code, message, data}`
+- 密码校验：创建用户与重置密码要求 6–64 个字符且 UTF-8 编码不超过 72 字节（bcrypt 上限，超限返回 `40000` 中文提示）
 - 软删除：`cl_user`、`cl_example_article` 含 `deleted_at`，GoFrame ORM 默认查询自动过滤；唯一性检查（用户名、示例种子标题等）使用 `Unscoped()` 包含软删除行；删除为写入 `deleted_at` 并在同一事务清理关联（如 `cl_user_role`、`cl_role_menu`/`cl_role_api`）
 - 事务：跨表写操作使用 `g.DB().Transaction(ctx, func(ctx, tx) error { ... })`；种子写入同样在事务内并幂等；数据库访问一律走 `dao`/`g.DB()`/`g.Model()`，**不写 MySQL 方言 SQL**
 - 所有列表接口统一分页参数 `page`（默认 1）、`pageSize`（默认 20，最大 100），响应 `{list, total, page, pageSize}`

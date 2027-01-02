@@ -68,7 +68,7 @@
 
 ## API 同步与默认绑定
 
-- 启动时（`app.syncApiOnStart: true`）或 `POST /api/v1/system/apis/sync` 会扫描已注册路由，向 `cl_api` 补齐缺失的 `(method, path)` 记录（幂等、只增不删，不删除手工维护记录）。
+- 启动时（`app.syncApiOnStart: true`，由 `apiSyncPlugin` 在路由绑定后、监听前执行）或 `POST /api/v1/system/apis/sync` 会扫描已注册路由，向 `cl_api` 补齐缺失的 `(method, path)` 记录（幂等、只增不删，不删除手工维护记录）；未发现业务路由或同步失败会阻止启动。
 - 同步完成后 `seed.EnsureDefaultRoleAPIBindings` 幂等补齐默认绑定：`admin` 角色绑定全部 `cl_api`，`user` 角色精确绑定 8 条：
   - `GET /api/v1/auth/codes`
   - `POST /api/v1/auth/logout`

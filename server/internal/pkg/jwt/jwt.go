@@ -108,6 +108,23 @@ func (m *Manager) ParseRefreshToken(tokenStr string) (*Claims, error) {
 	return m.parse(tokenStr, TokenTypeRefresh)
 }
 
+// ConsumeRefreshToken 校验 refresh token 并原子消费其 jti（写入黑名单）；
+// 仅首次消费返回 true，用于防止刷新令牌并发重放。
+func (m *Manager) ConsumeRefreshToken(ctx context.Context, tokenStr string) (bool, error) {
+	claims, err := m.parse(tokenStr, TokenTypeRefresh)
+	if err != nil {
+		return false, err
+	}
+	if claims.ID == "" || claims.ExpiresAt == nil {
+		return false, nil
+	}
+	ttl := time.Until(claims.ExpiresAt.Time)
+	if ttl <= 0 {
+		return false, nil
+	}
+	return m.blacklist.Consume(ctx, claims.ID, ttl)
+}
+
 func (m *Manager) parse(tokenStr, expectedType string) (*Claims, error) {
 	claims := &Claims{}
 	token, err := jwtlib.ParseWithClaims(tokenStr, claims, func(t *jwtlib.Token) (interface{}, error) {

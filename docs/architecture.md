@@ -25,7 +25,7 @@ flowchart LR
 
 ## 启动与初始化流程
 
-- 启动：`main.go` 注册 mysql/sqlite 驱动 → `cmd.Main` → `config.Load` → `jwt.NewBlacklist` / `jwt.New` → `g.Server()` → `registerRoutes` → `syncAPIsOnStart`（`app.syncApiOnStart` 为 true 时扫描路由补齐 `cl_api` 并确保默认角色 API 绑定，失败则阻止启动）→ `s.Run()`。
+- 启动：`main.go` 注册 mysql/sqlite 驱动 → `cmd.Main` → `config.Load` → `jwt.NewBlacklist` / `jwt.New` → `g.Server()` → `registerRoutes` → `s.Run()`；`registerRoutes` 挂载的 `apiSyncPlugin` 在 GoFrame 完成 preBind 路由绑定后、开始监听前执行启动同步（`app.syncApiOnStart` 为 true 时扫描路由补齐 `cl_api` 并确保默认角色 API 绑定，未发现业务路由或同步失败返回错误并阻止启动）。
 - `db:init`：由 `database.default.link` 前缀确定 mysql/sqlite → 执行嵌入的 DDL 全部语句 → `seed.Run` 按 `seed.All` 顺序执行（`system` 系统角色/菜单/字典/管理员 → `example` 示例文章，幂等）。
 
 ## 中间件链（顺序）
@@ -43,7 +43,7 @@ CORS → RequestLog → Response 通过 `s.Use` 全局挂载，覆盖所有请�
 ## 接口同步与默认角色绑定
 
 - 路由扫描由 `internal/pkg/routeinfo.FromServer` 完成：只收集 `/api/v1/` 前缀、method 为 `GET/POST/PUT/DELETE/PATCH`、非中间件/非 hook/非通配符的路由，按 `(method, path)` 去重；`cl_api.path` 保存完整路由模板（如 `/api/v1/system/users/{id}`）。
-- 启动同步（`app.syncApiOnStart: true`）和 `POST /api/v1/system/apis/sync` 共用 `internal/logic/api.SyncWithServer`：事务内只插入缺失的 `(method, path)`，不删除手工维护的记录，随后调用 `seed.EnsureDefaultRoleAPIBindings`。
+- 启动同步（`app.syncApiOnStart: true`，由 `apiSyncPlugin` 在 preBind 后、监听前执行）和 `POST /api/v1/system/apis/sync` 共用 `internal/logic/api.SyncWithServer`：事务内只插入缺失的 `(method, path)`，不删除手工维护的记录，随后调用 `seed.EnsureDefaultRoleAPIBindings`；若本次扫描未发现任何业务路由则返回错误并阻止启动。
 - 默认绑定：`admin` 绑定全部 `cl_api`；`user` 精确绑定 8 条登录/只读接口（`GET /api/v1/auth/codes`、`POST /api/v1/auth/logout`、`GET /api/v1/user/info`、`GET /api/v1/menu/all`、`GET /api/v1/system/stats`、`GET /api/v1/system/dicts/{typeCode}`、`GET /api/v1/example/articles`、`GET /api/v1/example/articles/{id}`）；尚未注册的路由会跳过，重复同步幂等。
 
 ## 鉴权与令牌
@@ -57,8 +57,8 @@ CORS → RequestLog → Response 通过 `s.Use` 全局挂载，覆盖所有请�
 JWT 使用 HS256：access payload 含 `uid, username, roles[], typ=access, iss=clavis, sub=uid, jti, iat, exp`（默认 30 分钟）；refresh 同理 `typ=refresh`（默认 7 天）。黑名单 jti 默认存 gcache，`redis.address` 非空时改用 Redis；Auth 中间件检查黑名单；未认证统一 40100 / HTTP 401。
 
 - 默认种子管理员 `admin / 123456`（bcrypt 存储，首次登录后修改）；登录校验用户名 + bcrypt 密码并拒绝禁用用户，错误密码或禁用用户统一返回 `10000` 业务错误与中文提示；refresh Cookie 名为 `clavis_refresh_token`（Path=/api/v1/auth、HttpOnly、SameSite=Lax、`Secure` 由配置控制）。
-- `POST /api/v1/auth/refresh` 读取 Cookie，校验并吊销旧 refresh，重新签发 access + refresh 并轮换 Cookie，返回纯字符串新 access token；旧 refresh 重放返回 40100。
-- `POST /api/v1/auth/logout` 吊销当前 refresh 与 Authorization access、清除 Cookie；`GET /api/v1/user/info` 返回用户信息（`homePath=/dashboard/index`）；`GET /api/v1/menu/all` 返回按角色过滤的 Vben 路由树（仅 catalog/menu 节点，按 order 排序）。
+- `POST /api/v1/auth/refresh` 读取 Cookie 并原子消费旧 refresh 的 jti（`ConsumeRefreshToken`，gcache 加锁 / Redis `SET NX EX`），只有消费成功的请求才重新签发 access + refresh 并轮换 Cookie，返回纯字符串新 access token；旧 refresh 重放或并发重放返回 40100。
+- `POST /api/v1/auth/logout` 吊销当前 refresh 与 Authorization access，两者均写入黑名单成功后才清除 Cookie；可解析令牌吊销失败时返回错误并保留 Cookie，无效或缺失令牌忽略；`GET /api/v1/user/info` 返回用户信息（`homePath=/dashboard/index`）；`GET /api/v1/menu/all` 返回按角色过滤的 Vben 路由树（仅 catalog/menu 节点，按 order 排序）。
 
 ## 错误码
 

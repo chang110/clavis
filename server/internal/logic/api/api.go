@@ -194,6 +194,9 @@ func syncWithServer(ctx context.Context, server *ghttp.Server) (int, error) {
 		server = g.Server()
 	}
 	routes := routeinfo.FromServer(server)
+	if len(routes) == 0 {
+		return 0, gerror.New("未发现可同步的业务路由（/api/v1），请检查路由绑定是否在启动同步前完成")
+	}
 	added := 0
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		for _, route := range routes {
